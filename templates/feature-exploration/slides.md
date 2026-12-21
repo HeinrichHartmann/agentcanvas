@@ -9,13 +9,13 @@ transition: fade
 
 <Chip kind="warn">draft</Chip>
 
-Candidate directions, scored on complexity, user value and fit with the vision (1 to 5). Updated _today_.
+First the ideas, then each one scored, then a map to choose from. Updated _today_.
 
 ---
 
 # Needs you
 
-- _Decisions: which to start with, any scope calls._
+- _Decisions: which to build, any scope calls._
 
 ---
 
@@ -33,37 +33,40 @@ _The agent's understanding; the human corrects it._
 
 **Principles:** _what we value, in a line_
 
-_Fit with this vision is scored on every feature below; a fit of 2 or less is out of scope._
+---
+
+# The ten ideas
+
+Just the list. We go through them one by one, then map them and choose.
+
+<IdeaGrid :items='["Idea one", "Idea two", "Idea three", "Idea four", "Idea five", "Idea six", "Idea seven", "Idea eight", "Idea nine", "Idea ten"]' />
 
 ---
 
-# Top 10 at a glance
-
-| # | Feature | Complexity | Value | Fit |
-|---|---|---|---|---|
-| 1 | _..._ | _1-5_ | _1-5_ | _1-5_ |
-
----
-
-# Complexity versus impact
-
-| | **Low complexity** | **Higher complexity** |
-|---|---|---|
-| **High value** | **Do first:** _..._ | **Big bets:** _..._ |
-| **Lower value** | **Fill-ins:** _..._ | **Avoid:** _..._ |
-
----
-
-# 1. _Feature name_
+<FeatureCard n="1" title="Idea one" :c="2" :v="4" :f="5">
 
 - _What it is, in a few bullets._
 - _What it fixes._
 
-**C_ / V_ / F_**
+</FeatureCard>
 
 ---
 
-# Recommendation
+_Repeat one FeatureCard slide per idea (n, title, c = complexity, v = value, f = vision fit, each 1 to 5). Fit of 2 or less shows as out of scope._
+
+---
+
+# Map: complexity versus value
+
+<Scatter :items="[{ n: 1, label: 'Idea one', c: 2, v: 4, f: 5 }]" />
+
+_Yellow: fits the vision. Red outline: fit of 2 or less, out of scope._
+
+---
+
+# What to build
 
 1. _What to do first and why._
 2. _What to park._
+
+**Which do we build?** Tell me in a comment.

@@ -32,6 +32,17 @@ catch up in five minutes. **You own it.** Keep it current and curated.
 - Tables, code fences, images and HTML work. Speaker notes: an HTML comment at the end of a slide.
 - Components in `.agentcanvas/components/` are available by name: `<Chip kind="good">on track</Chip>` (`good`, `warn`, `bad`, or omit for neutral).
 
+## Components
+
+Besides Markdown you can use Vue components in a deck (they ship with every board in `components/`):
+
+- `<Chip kind="good|warn|bad">text</Chip>`: a small status pill.
+- `<FeatureCard n title :c :v :f>` with Markdown bullets inside: a scorecard slide (scores 1 to 5).
+- `<IdeaGrid :items='["a", "b"]' />`: a numbered grid of short items.
+- `<Scatter :items="[{ n, label, c, v, f }]" />`: complexity-versus-value chart.
+
+You may also add your own components to the board's `components/` folder.
+
 ## Boards
 
 A project can have several boards under `.agentcanvas/boards/NAME/`; one is live. The human browses all of them

@@ -135,6 +135,8 @@ function findSlidev() {
 const widgetHash = () => {
   const h = crypto.createHash("sha1");
   for (const f of ["vite.config.ts", "global-top.vue"]) h.update(fs.readFileSync(path.join(root, "widget", f)));
+  const shared = path.join(templatesDir, "_shared", "components");   // a new shared component needs a restart to be found
+  try { for (const f of fs.readdirSync(shared).sort()) h.update(f + fs.readFileSync(path.join(shared, f))); } catch {}
   return h.digest("hex").slice(0, 12);
 };
 
