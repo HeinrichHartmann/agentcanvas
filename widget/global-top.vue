@@ -42,6 +42,35 @@ async function switchTo(b: Board) {
   switching.value = ''
 }
 
+const creating = ref(false)
+const templates = ref<string[]>([])
+const nb = ref({ title: '', template: 'briefing', brief: '' })
+async function openNew() {
+  menu.value = false; creating.value = true
+  nb.value = { title: '', template: 'briefing', brief: '' }
+  try { templates.value = (await (await fetch('/__boardr/templates')).json()).templates || [] } catch {}
+}
+async function createBoard() {
+  const title = nb.value.title.trim()
+  if (!title || switching.value) return
+  let name = ''
+  try {
+    const r = await fetch('/__boardr/new', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(nb.value) })
+    if (!r.ok) throw new Error(String(r.status))
+    name = (await r.json()).name
+  } catch { return }
+  creating.value = false
+  switching.value = title
+  for (let i = 0; i < 90; i++) {
+    await new Promise((res) => setTimeout(res, 700))
+    try {
+      const j = await (await fetch('/__boardr/boards', { cache: 'no-store' })).json()
+      if (j.active === name) return location.reload()
+    } catch {}
+  }
+  switching.value = ''
+}
+
 const comments = ref<Comment[]>([])
 const mode = ref(true)   // comment mode is the default; the toggle turns it off to navigate by click
 const showResolved = ref(false)
@@ -219,22 +248,23 @@ function onMouseUp(ev: MouseEvent) {
   if (t.closest('.bdr-root')) return
   const r = root()
   if (!r || !r.contains(t)) return
+  const onControl = !!t.closest(INTERACTIVE)   // links and buttons in a slide keep working; selecting their text still comments
   // Default action: selecting text opens a comment. Clicking an element or a position needs comment mode or Alt-click.
-  const m = mintFromSelection(r) || (mode.value || ev.altKey ? mintFromClick(r, ev) : null)
+  const m = mintFromSelection(r) || (!onControl && (mode.value || ev.altKey) ? mintFromClick(r, ev) : null)
   if (!m) return
   draft.value = { ...m, note: '', left: Math.min(m.left, innerWidth - 320), top: Math.min(Math.max(m.top, 8), innerHeight - 200) }
   openId.value = null
   nextTick(() => draftBox.value?.focus())
 }
+const INTERACTIVE = 'a, button, input, select, textarea, summary, label, [role=button], [contenteditable=true]'
 function swallow(ev: Event) {
   if (!active.value || !(mode.value || (ev as MouseEvent).altKey)) return
   const t = ev.target as HTMLElement
-  if (t.closest('.bdr-root')) return
+  if (t.closest('.bdr-root') || t.closest(INTERACTIVE)) return
   if (root()?.contains(t)) { ev.preventDefault(); ev.stopPropagation() }
 }
 function onKey(ev: KeyboardEvent) {
   if (ev.altKey && ev.code === 'KeyC') { mode.value = !mode.value; ev.preventDefault(); return }
-  if (ev.key === 'Escape') { if (draft.value || openId.value) { draft.value = null; openId.value = null } else mode.value = false }
 }
 
 async function saveDraft() {
@@ -335,6 +365,29 @@ watch([showResolved, comments], layout)
     <header v-if="active" class="bdr-head">
       <span class="bdr-brand">boardr</span>
       <span class="bdr-menu">
+        <button class="bdr-title" @click="menu = !menu; loadBoards()">Boards <span class="dim">▾</span></button>
+        <div v-if="menu" class="bdr-drop">
+          <div class="dim bdr-drop-h">Boards (the live one is marked)</div>
+          <button v-for="b in boards" :key="b.name" class="bdr-item" :class="{ cur: b.active }" @click="switchTo(b)">
+            <span>{{ b.active ? '●' : '○' }} {{ b.title }}</span>
+            <span class="dim">{{ b.name }}<template v-if="b.open"> · {{ b.open }} open</template></span>
+          </button>
+        </div>
+      </span>
+      <span class="bdr-cur">{{ boardTitle }}</span>
+      <button class="bdr-btn" @click="openNew">＋ New board</button>
+      <span class="grow" />
+        <button class="bdr-btn" @click="openId = null">Close</button>
+        <button v-if="reply.trim()" class="bdr-btn primary" @click="sendReply(opened)">Reply</button>
+        <button v-if="opened.status === 'open'" class="bdr-btn" @click="setStatus(opened, 'resolved')">Resolve</button>
+        <button v-else class="bdr-btn" @click="setStatus(opened, 'open')">Reopen</button>
+      </div>
+    </div>
+
+    <!-- header: boardr branding; room for the board browser later -->
+    <header v-if="active" class="bdr-head">
+      <span class="bdr-brand">boardr</span>
+      <span class="bdr-menu">
         <button class="bdr-title" @click="menu = !menu; loadBoards()">{{ boardTitle }} <span class="dim">▾</span></button>
         <div v-if="menu" class="bdr-drop">
           <div class="dim bdr-drop-h">Boards</div>
@@ -349,6 +402,19 @@ watch([showResolved, comments], layout)
       <span class="dim">{{ currentSlideNo }} / {{ total }}</span>
     </header>
 
+    <div v-if="creating" class="bdr-modal" @keydown.stop @mouseup.stop>
+      <div class="bdr-card bdr-new">
+        <b>New board</b>
+        <label>Title<input v-model="nb.title" placeholder="e.g. Checkout redesign review" @keydown.enter.prevent="createBoard" /></label>
+        <label>Kind
+          <select v-model="nb.template"><option v-for="t in templates" :key="t" :value="t">{{ t }}</option></select>
+        </label>
+        <label>What should it cover? (the agent gets this as a request)
+          <textarea v-model="nb.brief" rows="4" placeholder="Goal, what to look at, what you want to decide…" />
+        </label>
+        <div class="bdr-row"><span class="grow" /><button class="bdr-btn" @click="creating = false">Cancel</button><button class="bdr-btn primary" :disabled="!nb.title.trim()" @click="createBoard">Create and open</button></div>
+      </div>
+    </div>
     <div v-if="switching" class="bdr-switching">Switching to “{{ switching }}”…</div>
 
     <!-- toolbar -->
@@ -371,6 +437,11 @@ html.bdr-has-head #app { padding-top: 36px; box-sizing: border-box; height: 100v
 .bdr-title { color: #cfd3da; font-size: 13px; background: none; border: 0; cursor: pointer; padding: 4px 6px; border-radius: 6px; font-family: inherit; }
 .bdr-title:hover { background: #ffffff14; }
 .bdr-menu { position: relative; }
+.bdr-cur { color: #cfd3da; font-size: 13px; }
+.bdr-modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000000a0; pointer-events: auto; z-index: 2; }
+.bdr-new { position: static; width: 460px; display: flex; flex-direction: column; gap: 10px; }
+.bdr-new label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #aaa; }
+.bdr-new input, .bdr-new select { padding: 6px 8px; border-radius: 6px; border: 1px solid #ffffff2a; background: #111; color: #eee; font-size: 13px; }
 .bdr-drop { position: absolute; top: 32px; left: 0; min-width: 280px; padding: 6px; border-radius: 10px; background: #1d1f24; border: 1px solid #ffffff2a; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
 .bdr-drop-h { padding: 4px 8px; font-size: 11px; }
 .bdr-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: #eee; font-size: 13px; cursor: pointer; text-align: left; }

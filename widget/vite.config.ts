@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 const dir = process.env.BOARDR_DIR || process.cwd()
@@ -99,6 +99,36 @@ export default {
           if (!bin || !project) return send(res, 501, { error: 'switching needs the boardr launcher' })
           // The launcher restarts this very server on the other board, so it must outlive us.
           spawn(process.execPath, [bin, 'use', name, '--no-open', '-d', project], { detached: true, stdio: 'ignore' }).unref()
+          send(res, 202, { ok: true, name })
+        } catch (e: any) {
+          send(res, 400, { error: String(e?.message || e) })
+        }
+      })
+
+      server.middlewares.use('/__boardr/templates', (req: IncomingMessage, res: ServerResponse) => {
+        const bin = process.env.BOARDR_BIN, project = process.env.BOARDR_PROJECT
+        if (!bin || !project) return send(res, 501, { error: 'needs the boardr launcher' })
+        const out = spawnSync(process.execPath, [bin, 'templates', '-d', project], { encoding: 'utf8' }).stdout || ''
+        send(res, 200, { templates: out.split('\n').filter(Boolean).map((l) => l.trim().split(/\s+/)[0]) })
+      })
+
+      server.middlewares.use('/__boardr/new', async (req: IncomingMessage, res: ServerResponse) => {
+        try {
+          if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' })
+          if (!sameOrigin(req)) return send(res, 403, { error: 'forbidden origin' })
+          const b = await body(req)
+          const title = str(b.title, 100).replace(/[\r\n]+/g, ' ').trim()
+          const template = str(b.template, 64) || 'briefing'
+          const brief = str(b.brief, 4000).trim()
+          if (!title || !NAME.test(template)) return send(res, 400, { error: 'title and a valid template are required' })
+          const bin = process.env.BOARDR_BIN, project = process.env.BOARDR_PROJECT
+          if (!bin || !project) return send(res, 501, { error: 'needs the boardr launcher' })
+          const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'board'
+          let name = base
+          for (let i = 2; fs.existsSync(path.join(boardsDir, name)); i++) name = `${base}-${i}`
+          const args = [bin, 'new', name, '-t', template, '--title', title, '--use', '--no-open', '-d', project]
+          if (brief) args.push('--brief', brief)
+          spawn(process.execPath, args, { detached: true, stdio: 'ignore' }).unref()
           send(res, 202, { ok: true, name })
         } catch (e: any) {
           send(res, 400, { error: String(e?.message || e) })

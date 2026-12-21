@@ -17,12 +17,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
 const sub = ["stop", "status", "templates", "comments", "reply", "watch", "boards", "new", "use"].includes(argv[0]) ? argv.shift() : "start";
 const opts = { template: null, ports: process.env.BOARDR_PORTS ?? null, addr: null, open: true, foreground: false, dir: process.cwd(),
-  onlyOpen: false, json: false, resolve: false, follow: false, board: null, positional: [] };
+  onlyOpen: false, json: false, resolve: false, follow: false, board: null, title: null, brief: null, use: false, positional: [] };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   const val = () => argv[++i] ?? usage(`missing value for ${a}`);
   if (["reply", "new", "use"].includes(sub) && !a.startsWith("-")) opts.positional.push(a);
   else if (a === "-b" || a === "--board") opts.board = val();
+  else if (a === "--title") opts.title = val();
+  else if (a === "--brief") opts.brief = val();
+  else if (a === "--use") opts.use = true;
   else if (a === "--open") opts.onlyOpen = true;
   else if (a === "--json") opts.json = true;
   else if (a === "--resolve") opts.resolve = true;
@@ -48,6 +51,7 @@ function usage(err) {
 boards (a project can have several; one is live at a time, the human can browse all):
   boardr boards               list boards, the live one marked
   boardr new NAME [-t TPL]    create a board under .boardr/boards/NAME/ (does not go live)
+                              [--title T] [--brief "what it should cover"] [--use: go live now]
   boardr use NAME             make NAME the live board (restarts the server on the same port)
 
 for agents (comments the human leaves on the board):
@@ -338,8 +342,25 @@ if (sub === "boards") {
 if (sub === "new") {
   const name = opts.positional[0] ?? usage("new needs a name: boardr new NAME [-t TEMPLATE]");
   createBoard(name, opts.template ?? "briefing");
-  console.log(`created board "${name}": edit ${path.relative(process.cwd(), path.join(boardPath(name), "slides.md"))}\nwhen it is ready: boardr use ${name}   (the live board stays "${activeName()}" until then)`);
-  process.exit(0);
+  const deck = path.join(boardPath(name), "slides.md");
+  if (opts.title) {   // set the deck title and its first heading
+    const t = opts.title.replace(/[\r\n]+/g, " ").slice(0, 100);
+    let md = fs.readFileSync(deck, "utf8");
+    md = /^title:.*$/m.test(md) ? md.replace(/^title:.*$/m, () => `title: ${t}`) : md;
+    md = md.replace(/^# .*$/m, () => `# ${t}`);
+    fs.writeFileSync(deck, md);
+  }
+  if (opts.brief) {   // the request arrives like a comment, so the agent's watcher picks it up
+    const note = `New board requested${opts.title ? `: ${opts.title}` : ""}\n\n${opts.brief}`.slice(0, 4000);
+    const c = { id: "c_" + crypto.randomBytes(3).toString("hex"), status: "open", author: "human", createdAt: new Date().toISOString(), slide: 1, slideTitle: opts.title ?? "",
+      anchor: { kind: "point", quote: "", before: "", after: "", tag: "", pos: { x: 0.5, y: 0.3 } }, note, replies: [] };
+    fs.writeFileSync(path.join(boardPath(name), "comments.json"), JSON.stringify({ version: 1, comments: [c] }, null, 2) + "\n");
+  }
+  if (!opts.use) {
+    console.log(`created board "${name}": edit ${path.relative(process.cwd(), deck)}\nwhen it is ready: boardr use ${name}   (the live board stays "${activeName()}" until then)`);
+    process.exit(0);
+  }
+  fs.writeFileSync(activePath, name + "\n");
 }
 if (sub === "use") {
   const name = opts.positional[0] ?? usage("use needs a name: boardr use NAME");
@@ -357,7 +378,7 @@ if (running && (running.widgetHash !== widgetHash() || running.board !== board))
   for (let i = 0; i < 20 && alive(running.pid); i++) await sleep(150);
   running = null;
 }
-const announce = (u, reused) => sub === "use" ? console.log(`live board is now "${board}": ${u}`) : printPrompt(u, reused);
+const announce = (u, reused) => sub === "use" || sub === "new" ? console.log(`live board is now "${board}": ${u}`) : printPrompt(u, reused);
 if (running) { openBrowser(running.url); announce(running.url, true); notes.forEach((n) => console.error(`(boardr) ${n}`)); process.exit(0); }
 
 let host = "127.0.0.1", spec = opts.ports;
