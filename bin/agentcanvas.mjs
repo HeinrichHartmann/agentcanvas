@@ -205,7 +205,7 @@ function openBrowser(url) {
 }
 
 function printPrompt(url, reused) {
-  console.log(`Your human just ${reused ? "(re)opened" : "opened"} a agentcanvas for this project.
+  console.log(`Your human just ${reused ? "(re)opened" : "opened"} an Agent Canvas for this project.
   Board:  ${url}
   Deck:   .agentcanvas/boards/${activeName()}/slides.md  (live board "${activeName()}"; other boards: agentcanvas boards)
 Read .agentcanvas/AGENTCANVAS.md now. It explains the deck format, the standard
