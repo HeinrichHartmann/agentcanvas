@@ -280,11 +280,18 @@ if (sub === "reply") {
 if (sub === "watch") {
   // Print each NEW human comment or reply on the live board (follows `boardr use`). With --follow, keep going.
   const seenBy = new Map();
+  let started = false;
   const keyOf = (c) => (c.replies ?? []).filter((r) => r.author === "human").length + ":" + c.status;
   const check = () => {
     const board = targetBoard();
     const list = readComments();
-    if (!seenBy.has(board)) { seenBy.set(board, new Map(list.map((c) => [c.id, keyOf(c)]))); return; }   // first sight: baseline
+    if (!seenBy.has(board)) {
+      // First sight of a board. At startup everything counts as already seen. When the live board was switched
+      // while we run, comments still waiting for an answer are news (the human often comments right after switching).
+      const waiting = (c) => c.status === "open" && c.author === "human" && (c.replies ?? []).at(-1)?.author !== "agent";
+      seenBy.set(board, new Map(list.filter((c) => !started || !waiting(c)).map((c) => [c.id, keyOf(c)])));
+      if (!started) { started = true; return; }
+    }
     const seen = seenBy.get(board);
     for (const c of list) {
       const key = keyOf(c), prev = seen.get(c.id);
