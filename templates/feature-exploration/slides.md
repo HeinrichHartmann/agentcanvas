@@ -19,14 +19,27 @@ Candidate directions, scored on complexity, user value and fit with the vision (
 
 ---
 
-# The product line
+# Product vision (reminder)
 
-**Mission:** _one sentence_
+**Users:** _who they are, and what role the agent and the human each play_
 
-**Test for every feature:** _does it serve the mission?_
+**Main problem:** _the problem we solve for them, in one or two sentences_
 
-- Vision fit is a score on each feature, and a gate: fit of 2 or less is out of scope.
-- _What is explicitly out of scope today, and why._
+---
+
+# Product vision: scope and principles
+
+| **In scope** | **Out of scope** |
+|---|---|
+| _..._ | _..._ |
+
+---
+
+# Product vision: principles
+
+- _What we value, and will not trade away._
+
+_Fit with this vision is scored on every feature below; a fit of 2 or less is out of scope._
 
 ---
 
