@@ -21,23 +21,17 @@ Candidate directions, scored on complexity, user value and fit with the vision (
 
 # Product vision (reminder)
 
-**Users:** _who they are, and what role the agent and the human each play_
+_The agent's understanding; the human corrects it._
 
-**Main problem:** _the problem we solve for them, in one or two sentences_
+**Users:** _who they are; what the agent and the human each do_
 
----
-
-# Product vision: scope and principles
+**Problem:** _the main problem we solve, one sentence_
 
 | **In scope** | **Out of scope** |
 |---|---|
 | _..._ | _..._ |
 
----
-
-# Product vision: principles
-
-- _What we value, and will not trade away._
+**Principles:** _what we value, in a line_
 
 _Fit with this vision is scored on every feature below; a fit of 2 or less is out of scope._
 
