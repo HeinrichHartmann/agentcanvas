@@ -152,7 +152,10 @@ function copyDir(src, dst) {
 }
 
 const WIDGET = ["vite.config.ts", "global-top.vue"];
-const installManaged = (name) => { for (const f of WIDGET) fs.copyFileSync(path.join(root, "widget", f), path.join(boardPath(name), f)); };
+const installManaged = (name) => {
+  for (const f of WIDGET) fs.copyFileSync(path.join(root, "widget", f), path.join(boardPath(name), f));
+  copyDir(path.join(templatesDir, "_shared"), boardPath(name));   // shared components (Chip) for boards made before they existed; never overwrites
+};
 
 // Older layout: one deck directly in .boardr/. Move it into boards/main.
 function migrate() {

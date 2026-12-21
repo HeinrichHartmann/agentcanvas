@@ -377,28 +377,6 @@ watch([showResolved, comments], layout)
       <span class="bdr-cur">{{ boardTitle }}</span>
       <button class="bdr-btn" @click="openNew">＋ New board</button>
       <span class="grow" />
-        <button class="bdr-btn" @click="openId = null">Close</button>
-        <button v-if="reply.trim()" class="bdr-btn primary" @click="sendReply(opened)">Reply</button>
-        <button v-if="opened.status === 'open'" class="bdr-btn" @click="setStatus(opened, 'resolved')">Resolve</button>
-        <button v-else class="bdr-btn" @click="setStatus(opened, 'open')">Reopen</button>
-      </div>
-    </div>
-
-    <!-- header: boardr branding; room for the board browser later -->
-    <header v-if="active" class="bdr-head">
-      <span class="bdr-brand">boardr</span>
-      <span class="bdr-menu">
-        <button class="bdr-title" @click="menu = !menu; loadBoards()">{{ boardTitle }} <span class="dim">▾</span></button>
-        <div v-if="menu" class="bdr-drop">
-          <div class="dim bdr-drop-h">Boards</div>
-          <button v-for="b in boards" :key="b.name" class="bdr-item" :class="{ cur: b.active }" @click="switchTo(b)">
-            <span>{{ b.active ? '●' : '○' }} {{ b.title }}</span>
-            <span class="dim">{{ b.name }}<template v-if="b.open"> · {{ b.open }} open</template></span>
-          </button>
-          <div v-if="boards.length < 2" class="dim bdr-drop-h">Agents add boards with <code>boardr new NAME</code></div>
-        </div>
-      </span>
-      <span class="grow" />
       <span class="dim">{{ currentSlideNo }} / {{ total }}</span>
     </header>
 
