@@ -1,0 +1,4 @@
+node_modules/
+.boardr/
+*.log
+.DS_Store

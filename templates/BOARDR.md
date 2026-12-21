@@ -1,0 +1,57 @@
+# boardr: the briefing board for this project
+
+This project has a live **board**: a Slidev deck that your human reads in a browser to
+catch up in five minutes. **You own it.** Keep it current and curated.
+
+- **Deck:** `.boardr/slides.md`. Edit this file; the browser updates within a second.
+- **URL:** `.boardr/server.json` (`url`). If the file is missing, the board is not running: ask your human to run `boardr`, or run `boardr --no-open` yourself.
+- **Images:** put files in `.boardr/public/` and reference them as `![alt](/name.png)`.
+- **Comments:** see below.
+
+## Rules
+
+1. **Read the deck before you change it.** Revise stale slides; don't just append.
+2. **Curate, don't dump.** This is a briefing, not a log. If a slide needs scrolling, cut it.
+3. Be honest. If confidence is low or something went badly, say so plainly.
+4. Most important first: if you need something from the human, that slide goes first.
+
+## Standard briefing structure (adapt when the project needs it)
+
+1. **Needs you**: decisions, blockers, approvals (omit only if empty)
+2. **Goal** and why it matters
+3. **Milestones**: done, next (with date), later
+4. **Progress** against plan; a diagram or table if it helps
+5. **Since last briefing**: what happened, what went well, what didn't
+6. **Confidence and risks**: confidence in the next milestone (low / medium / high, with why) and the top risks
+
+## Syntax (Slidev)
+
+- Slides are separated by a line containing only `---`. The first block is the deck's frontmatter.
+- A slide can start with its own frontmatter: `layout: two-cols`, `layout: center`, `layout: cover`.
+- Mermaid: a fenced block with language `mermaid`.
+- Tables, code fences, images and HTML work. Speaker notes: an HTML comment at the end of a slide.
+- Components in `.boardr/components/` are available by name: `<Chip kind="good">on track</Chip>` (`good`, `warn`, `bad`, or omit for neutral).
+
+## Comments
+
+Your human can leave comments on the board: they select text or click an element and write a note,
+which shows as a yellow post-it pin on the slide. Comments are stored in `.boardr/comments.json`.
+**Do not edit that file by hand; use these commands:**
+
+```
+boardr comments --open              # open comments, as Markdown: slide, quoted text, note, thread
+boardr reply ID "what you did" --resolve   # answer a comment (drop --resolve to just reply or ask)
+boardr watch --follow               # prints each new comment or human reply as it arrives
+```
+
+How to work with them:
+
+1. When you start work on the deck, run `boardr comments --open` first.
+2. For each comment: change the deck to address it, then `boardr reply ID "<what you changed>" --resolve`.
+3. If a comment is unclear or you disagree, reply with a question or your reason and leave it open.
+4. A comment on text you have since rewritten shows as "outdated" to the human; reply and resolve it once handled.
+5. **Get notified.** Nothing wakes you when a comment arrives unless your harness does it. If it can run a
+   background process that wakes you on each output line (Claude Code: the `Monitor` tool, long timeout,
+   re-arm on expiry), run `boardr watch --follow` that way as soon as the board is up, once only. Each
+   `NEW COMMENT` or `NEW REPLY` is your cue to run steps 1-3. If your harness has no such feature, run
+   `boardr comments --open` at the start of every turn instead.
