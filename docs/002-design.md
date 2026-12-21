@@ -36,7 +36,7 @@ Options:
 Typed by the human inside the agent harness:
 
 ```
-! boardr --template ceo-briefing
+! boardr --template briefing
 ```
 
 1. **Scaffold** (first run only): create `.boardr/slides.md` from the template, plus `.boardr/BOARDR.md`. Deck files are never overwritten; `BOARDR.md`, `vite.config.ts` and `global-top.vue` are managed and refreshed on every run.
@@ -97,9 +97,16 @@ Shipped in `templates/<name>/`. Each template contains a `slides.md`, optional V
 
 | Template | Use |
 |---|---|
-| `ceo-briefing` | Per-project status: needs-you, goal, milestones, progress, since-last, confidence and risks. Default. |
+| `briefing` | Status briefing: needs-you, goal, milestones, since-last, confidence and risks. Default. |
+| `design-review` | Persona and goal, user journeys, wireframes, what was built, commentary. |
+| `architecture-review` | Context, design, alternatives, risks, open questions. |
+| `research-review` | Question, what was researched, sources, learnings, confidence. |
+| `product-review`, `business-review` | Stubs until there is data to review. |
+| `planning` | Goal, milestones, deliverables, how we validate. |
+| `weekly-digest` | One board that grows: a new week is appended each time. |
 | `blank` | Title slide only. |
-| (later) `brainstorm`, `design-review`, `incident-readout` | Other recurring activities. |
+
+Templates are looked up in `.boardr/templates` (project), then `~/.config/boardr/templates` (global), then the built-in set. Each carries an `INSTRUCTIONS.md` that ends up in the board and is named in the agent prompt.
 
 `boardr templates` lists them. Unknown template names fail with the list.
 

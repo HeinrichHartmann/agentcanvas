@@ -3,7 +3,7 @@
 A live briefing deck per project. The agent that owns the project curates it as Markdown slides; you read it in the browser, leave post-it comments on any text or spot, and the agent picks the comments up and revises.
 
 ```
-npx github:HeinrichHartmann/boardr --template ceo-briefing
+npx github:HeinrichHartmann/boardr --template briefing
 ```
 
 It starts a local [Slidev](https://sli.dev) server in the background (loopback only), opens the browser, and prints a prompt for the agent on stdout. Run it from your shell or from an agent harness.

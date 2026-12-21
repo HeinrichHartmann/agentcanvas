@@ -1,18 +1,18 @@
 ---
 theme: default
-title: Project briefing
+title: Status briefing
 colorSchema: dark
 transition: fade
 ---
 
-# Project briefing
+# Status briefing
 
 <Chip kind="warn">not yet briefed</Chip>
 
 Owner agent, last updated: _today_
 
 <!--
-Replace this deck with the real briefing. See BOARDR.md for the structure and rules.
+Replace this deck with the real briefing. See INSTRUCTIONS.md next to this deck.
 -->
 
 ---

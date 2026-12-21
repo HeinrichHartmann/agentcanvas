@@ -40,6 +40,7 @@ from the menu in the header and can switch. The deck path in the startup output 
 - For a bigger new piece of work (a feature, a design review), do not rewrite the live deck. Run
   `boardr new NAME [-t blank]`, build the deck in `.boardr/boards/NAME/slides.md`, and when it is ready run
   `boardr use NAME`. The old board is kept and stays browsable.
+- Boards come from templates (`boardr templates`): project `.boardr/templates`, then the user's `~/.config/boardr/templates`, then the built-in ones. Each board has an `INSTRUCTIONS.md` with the rules for its kind; read it together with this file.
 - `boardr boards` lists them (`*` = live). Comment commands act on the live board; `-b NAME` picks another.
 
 ## Comments

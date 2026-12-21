@@ -7,6 +7,7 @@ import path from "node:path";
 import net from "node:net";
 import crypto from "node:crypto";
 import http from "node:http";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
@@ -42,7 +43,7 @@ function usage(err) {
   boardr [options]            start (or reuse) the board for this directory
   boardr stop                 stop this directory's board
   boardr status               print URL and pid
-  boardr templates            list templates
+  boardr templates            list templates (project .boardr/templates, then ~/.config/boardr/templates, then built-in)
 
 boards (a project can have several; one is live at a time, the human can browse all):
   boardr boards               list boards, the live one marked
@@ -56,7 +57,7 @@ for agents (comments the human leaves on the board):
   (comment commands act on the live board; -b NAME picks another)
 
 options:
-  -t, --template NAME   scaffold from a template if no deck exists (default: ceo-briefing)
+  -t, --template NAME   scaffold from a template if no deck exists (default: briefing)
   -p, --port N|A-B      listen on port N, or on the first free port in range A-B, e.g. 2000-3000
                         (default: any free port; env BOARDR_PORTS sets the default)
   -a, --addr HOST:PORT  bind to this address, e.g. 0.0.0.0:23123 (default: 127.0.0.1)
@@ -127,7 +128,16 @@ const widgetHash = () => {
 };
 
 const templatesDir = path.join(root, "templates");
-const listTemplates = () => fs.readdirSync(templatesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+// Lookup order: project (.boardr/templates), then the user's global set, then the ones shipped with boardr.
+const globalTemplatesDir = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "boardr", "templates");
+const templateSources = () => [["project", path.join(boardDir, "templates")], ["global", globalTemplatesDir], ["built-in", templatesDir]];
+const dirsIn = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith("_")).map((e) => e.name); } catch { return []; } };
+function resolveTemplate(name) {
+  if (name === "ceo-briefing") name = "briefing";   // old name
+  for (const [source, d] of templateSources()) if (dirsIn(d).includes(name)) return { name, source, path: path.join(d, name) };
+  return null;
+}
+const listTemplates = () => [...new Set(templateSources().flatMap(([, d]) => dirsIn(d)))].sort();
 
 function copyDir(src, dst) {
   fs.mkdirSync(dst, { recursive: true });
@@ -155,8 +165,10 @@ function migrate() {
 function createBoard(name, template) {
   if (!NAME.test(name)) { console.error(`boardr: bad board name "${name}" (letters, digits, . _ -)`); process.exit(2); }
   if (fs.existsSync(boardPath(name))) { console.error(`boardr: board "${name}" already exists`); process.exit(1); }
-  if (!listTemplates().includes(template)) { console.error(`boardr: unknown template "${template}". Available: ${listTemplates().join(", ")}`); process.exit(2); }
-  copyDir(path.join(templatesDir, template), boardPath(name));
+  const t = resolveTemplate(template);
+  if (!t) { console.error(`boardr: unknown template "${template}". Available: ${listTemplates().join(", ")}`); process.exit(2); }
+  copyDir(t.path, boardPath(name));
+  copyDir(path.join(templatesDir, "_shared"), boardPath(name));   // shared components (Chip); a template's own files win
   installManaged(name);
 }
 
@@ -164,7 +176,7 @@ function scaffold() {
   fs.mkdirSync(boardDir, { recursive: true });
   const notes = [];
   migrate();
-  if (!listBoards().length) createBoard("main", opts.template ?? "ceo-briefing");
+  if (!listBoards().length) createBoard("main", opts.template ?? "briefing");
   else if (opts.template && sub === "start") notes.push(`boards exist; ignoring --template ${opts.template} (use: boardr new NAME -t ${opts.template})`);
   if (!fs.existsSync(activePath)) fs.writeFileSync(activePath, activeName() + "\n");
   // Managed files: always overwritten so upgrades reach existing boards (agent instructions included).
@@ -184,7 +196,8 @@ function printPrompt(url, reused) {
   Deck:   .boardr/boards/${activeName()}/slides.md  (live board "${activeName()}"; other boards: boardr boards)
 Read .boardr/BOARDR.md now. It explains the deck format, the standard
 briefing structure, and how comments from the human reach you. Start by reading the
-current deck, then update it deliberately. For a bigger new piece of work, build a fresh board:
+current deck, then update it deliberately.${fs.existsSync(path.join(boardPath(activeName()), "INSTRUCTIONS.md")) ? `\nAlso read .boardr/boards/${activeName()}/INSTRUCTIONS.md: the rules for this kind of board.` : ""}
+For a bigger new piece of work, build a fresh board:
 \`boardr new NAME\`, edit its slides.md, then \`boardr use NAME\` when it is ready; the old board stays browsable.
 
 Comments: the human annotates the board in the browser. Nothing notifies you unless you
@@ -208,7 +221,7 @@ async function status() {
   return null;
 }
 
-if (sub === "templates") { console.log(listTemplates().join("\n")); process.exit(0); }
+if (sub === "templates") { for (const n of listTemplates()) console.log(`${n.padEnd(22)} ${resolveTemplate(n).source}`); process.exit(0); }
 
 if (sub === "status") {
   const info = await status();
@@ -324,7 +337,7 @@ if (sub === "boards") {
 }
 if (sub === "new") {
   const name = opts.positional[0] ?? usage("new needs a name: boardr new NAME [-t TEMPLATE]");
-  createBoard(name, opts.template ?? "ceo-briefing");
+  createBoard(name, opts.template ?? "briefing");
   console.log(`created board "${name}": edit ${path.relative(process.cwd(), path.join(boardPath(name), "slides.md"))}\nwhen it is ready: boardr use ${name}   (the live board stays "${activeName()}" until then)`);
   process.exit(0);
 }

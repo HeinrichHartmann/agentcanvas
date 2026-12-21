@@ -89,7 +89,7 @@ docs/                   these documents
 | Slidev runs from a bare folder with no local `node_modules` | verified |
 | Loopback-only binding (`--bind 127.0.0.1`, no `--remote`) | verified: listens on `127.0.0.1` only, LAN address unreachable |
 | Daemonizing launcher, `server.json`, agent prompt, port ranges, stop/status | built and tested (returns in under 1 s; re-run reuses the server) |
-| Templates (`ceo-briefing`, `blank`), `Chip` component | built; renders |
+| Templates (`briefing`, `blank`), `Chip` component | built; renders |
 | `npx github:` install | planned next |
 | Comments overlay + API + agent CLI (`comments`, `reply`, `watch`) | built and tested (see 004) |
 | Contember `agent-canvas` trial | not started |

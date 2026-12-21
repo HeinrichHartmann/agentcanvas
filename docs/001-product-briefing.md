@@ -36,7 +36,7 @@ The briefing is **curated, not gathered**. If the briefing is poor, that is itse
 
 ## Standard briefing (the default template)
 
-The `ceo-briefing` template follows a product-review format:
+The `briefing` template follows a product-review format:
 
 1. Needs the human (decisions, blockers, approvals) — first when non-empty
 2. Goal and why it matters
