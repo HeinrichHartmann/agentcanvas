@@ -410,7 +410,7 @@ watch([showResolved, comments], layout)
 /* make room: the slide area is laid out below the header */
 html.bdr-has-head #app { padding-top: 36px; box-sizing: border-box; height: 100vh; }
 .bdr-head { position: fixed; top: 0; left: 0; right: 0; height: 36px; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #14161a; border-bottom: 1px solid #ffffff1f; pointer-events: auto; }
-.bdr-brand { font-weight: 800; font-size: 15px; letter-spacing: .02em; color: #ffd84d; }
+.bdr-brand { font-weight: 800; font-size: 15px; letter-spacing: .02em; color: #ff7a6a; }
 .bdr-brand::before { content: '▤'; margin-right: 6px; opacity: .9; }
 .bdr-title { color: #cfd3da; font-size: 13px; background: none; border: 0; cursor: pointer; padding: 4px 6px; border-radius: 6px; font-family: inherit; }
 .bdr-title:hover { background: #ffffff14; }
@@ -441,9 +441,9 @@ html.bdr-has-head #app { padding-top: 36px; box-sizing: border-box; height: 100v
 .bdr-msg { margin: 6px 0; } .bdr-msg.agent { padding-left: 8px; border-left: 3px solid #7cc4ff; }
 .bdr-row { display: flex; gap: 6px; align-items: center; } .grow { flex: 1; }
 .bdr-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid #ffffff2a; background: #2a2d34; color: #eee; font-size: 12px; cursor: pointer; pointer-events: auto; }
-.bdr-btn.primary { background: #ffd84d; color: #222; border-color: #ffd84d; font-weight: 600; } .bdr-btn:disabled { opacity: .4; }
+.bdr-btn.primary { background: #e5483b; color: #fff; border-color: #e5483b; font-weight: 600; } .bdr-btn:disabled { opacity: .4; }
 .bdr-bar { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; pointer-events: auto; opacity: .55; transition: opacity .15s; }
 .bdr-bar:hover, .bdr-on .bdr-bar { opacity: 1; }
-.bdr-count { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #222; color: #ffd84d; }
+.bdr-count { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #fff; color: #e5483b; }
 .bdr-chk { color: #aaa; font-size: 12px; cursor: pointer; }
 </style>

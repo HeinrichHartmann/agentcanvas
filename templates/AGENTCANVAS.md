@@ -41,7 +41,7 @@ Besides Markdown you can use Vue components in a deck (they ship with every boar
 - `<IdeaGrid :items='["a", "b"]' />`: a numbered grid of short items.
 - `<Scatter :items="[{ n, label, c, v, f }]" />`: complexity-versus-value chart.
 
-You may also add your own components to the board's `components/` folder.
+These four are managed: Agent Canvas refreshes them on every run, so do not edit them. Add your own components under other names in the board's `components/` folder.
 
 ## Boards
 

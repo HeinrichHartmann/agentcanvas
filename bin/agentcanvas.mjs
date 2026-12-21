@@ -163,7 +163,10 @@ function copyDir(src, dst) {
 const WIDGET = ["vite.config.ts", "global-top.vue"];
 const installManaged = (name) => {
   for (const f of WIDGET) fs.copyFileSync(path.join(root, "widget", f), path.join(boardPath(name), f));
-  copyDir(path.join(templatesDir, "_shared"), boardPath(name));   // shared components (Chip) for boards made before they existed; never overwrites
+  // Shared components (Chip, FeatureCard, ...) are managed like the widget: refreshed on every run so fixes reach old boards.
+  const shared = path.join(templatesDir, "_shared", "components");
+  fs.mkdirSync(path.join(boardPath(name), "components"), { recursive: true });
+  for (const f of fs.readdirSync(shared)) fs.copyFileSync(path.join(shared, f), path.join(boardPath(name), "components", f));
 };
 
 // Older layout: one deck directly in .agentcanvas/. Move it into boards/main.
