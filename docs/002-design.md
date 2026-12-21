@@ -104,6 +104,7 @@ Shipped in `templates/<name>/`. Each template contains a `slides.md`, optional V
 | `product-review`, `business-review` | Stubs until there is data to review. |
 | `planning` | Goal, milestones, deliverables, how we validate. |
 | `weekly-digest` | One board that grows: a new week is appended each time. |
+| `feature-exploration` | Ten candidate directions scored on complexity, value and vision fit, with a product-line discussion. |
 | `blank` | Title slide only. |
 
 Templates are looked up in `.agentcanvas/templates` (project), then `~/.config/agentcanvas/templates` (global), then the built-in set. Each carries an `INSTRUCTIONS.md` that ends up in the board and is named in the agent prompt.
