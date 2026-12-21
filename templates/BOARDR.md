@@ -32,6 +32,16 @@ catch up in five minutes. **You own it.** Keep it current and curated.
 - Tables, code fences, images and HTML work. Speaker notes: an HTML comment at the end of a slide.
 - Components in `.boardr/components/` are available by name: `<Chip kind="good">on track</Chip>` (`good`, `warn`, `bad`, or omit for neutral).
 
+## Boards
+
+A project can have several boards under `.boardr/boards/NAME/`; one is live. The human browses all of them
+from the menu in the header and can switch. The deck path in the startup output is the live one.
+
+- For a bigger new piece of work (a feature, a design review), do not rewrite the live deck. Run
+  `boardr new NAME [-t blank]`, build the deck in `.boardr/boards/NAME/slides.md`, and when it is ready run
+  `boardr use NAME`. The old board is kept and stays browsable.
+- `boardr boards` lists them (`*` = live). Comment commands act on the live board; `-b NAME` picks another.
+
 ## Comments
 
 Your human can leave comments on the board: they select text or click an element and write a note,

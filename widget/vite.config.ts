@@ -3,10 +3,30 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { spawn } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 const dir = process.env.BOARDR_DIR || process.cwd()
 const file = path.join(dir, 'comments.json')
+const boardsDir = path.dirname(dir) // .boardr/boards; this server serves boardsDir/<active>
+const active = path.basename(dir)
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+
+function listBoards() {
+  let names: string[] = []
+  try { names = fs.readdirSync(boardsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && NAME.test(e.name)).map((e) => e.name) } catch {}
+  return names.sort().map((name) => {
+    let title = name, open = 0, mtime = 0
+    try {
+      const head = fs.readFileSync(path.join(boardsDir, name, 'slides.md'), 'utf8').match(/^---\n([\s\S]*?)\n---/)
+      const m = head && head[1].match(/^title:\s*(.+)$/m)
+      if (m) title = m[1].trim().replace(/^["']|["']$/g, '')
+      mtime = fs.statSync(path.join(boardsDir, name, 'slides.md')).mtimeMs
+    } catch {}
+    try { open = JSON.parse(fs.readFileSync(path.join(boardsDir, name, 'comments.json'), 'utf8')).comments.filter((c: any) => c.status === 'open').length } catch {}
+    return { name, title, active: name === active, open, mtime }
+  })
+}
 
 type Store = { version: 1; comments: any[] }
 
@@ -66,6 +86,24 @@ export default {
       }
       server.watcher.on('change', notify)
       server.watcher.on('add', notify)
+
+      server.middlewares.use('/__boardr/boards', async (req: IncomingMessage, res: ServerResponse) => {
+        try {
+          if (req.method === 'GET') return send(res, 200, { active, boards: listBoards() })
+          if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' })
+          if (!sameOrigin(req)) return send(res, 403, { error: 'forbidden origin' })
+          const b = await body(req)
+          const name = str(b.name, 64)
+          if (!NAME.test(name) || !fs.existsSync(path.join(boardsDir, name, 'slides.md'))) return send(res, 404, { error: 'no such board' })
+          const bin = process.env.BOARDR_BIN, project = process.env.BOARDR_PROJECT
+          if (!bin || !project) return send(res, 501, { error: 'switching needs the boardr launcher' })
+          // The launcher restarts this very server on the other board, so it must outlive us.
+          spawn(process.execPath, [bin, 'use', name, '--no-open', '-d', project], { detached: true, stdio: 'ignore' }).unref()
+          send(res, 202, { ok: true, name })
+        } catch (e: any) {
+          send(res, 400, { error: String(e?.message || e) })
+        }
+      })
 
       server.middlewares.use('/__boardr/comments', async (req: IncomingMessage, res: ServerResponse) => {
         try {

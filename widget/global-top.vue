@@ -16,6 +16,32 @@ const total = computed(() => nav.total?.value ?? '')
 const boardTitle = ref(document.title.replace(/\s*-\s*Slidev$/, ''))
 watch(active, (a) => document.documentElement.classList.toggle('bdr-has-head', !!a), { immediate: true })
 
+type Board = { name: string; title: string; active: boolean; open: number }
+const boards = ref<Board[]>([])
+const menu = ref(false)
+const switching = ref('')
+async function loadBoards() {
+  try { boards.value = (await (await fetch('/__boardr/boards')).json()).boards || [] } catch {}
+}
+async function switchTo(b: Board) {
+  menu.value = false
+  if (b.active || switching.value) return
+  switching.value = b.title
+  try {
+    const r = await fetch('/__boardr/boards', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: b.name }) })
+    if (!r.ok) throw new Error(String(r.status))
+  } catch { switching.value = ''; return }
+  // The server restarts on the other board (same port). Wait until it answers as that board, then reload.
+  for (let i = 0; i < 90; i++) {
+    await new Promise((res) => setTimeout(res, 700))
+    try {
+      const j = await (await fetch('/__boardr/boards', { cache: 'no-store' })).json()
+      if (j.active === b.name) return location.reload()
+    } catch {}
+  }
+  switching.value = ''
+}
+
 const comments = ref<Comment[]>([])
 const mode = ref(true)   // comment mode is the default; the toggle turns it off to navigate by click
 const showResolved = ref(false)
@@ -241,6 +267,7 @@ const when = (s: string) => new Date(s).toLocaleString([], { month: 'short', day
 
 let mo: MutationObserver | null = null
 onMounted(() => {
+  loadBoards()
   load()
   document.addEventListener('mouseup', onMouseUp, true)
   document.addEventListener('click', swallow, true)
@@ -307,10 +334,22 @@ watch([showResolved, comments], layout)
     <!-- header: boardr branding; room for the board browser later -->
     <header v-if="active" class="bdr-head">
       <span class="bdr-brand">boardr</span>
-      <span class="bdr-title">{{ boardTitle }}</span>
+      <span class="bdr-menu">
+        <button class="bdr-title" @click="menu = !menu; loadBoards()">{{ boardTitle }} <span class="dim">▾</span></button>
+        <div v-if="menu" class="bdr-drop">
+          <div class="dim bdr-drop-h">Boards</div>
+          <button v-for="b in boards" :key="b.name" class="bdr-item" :class="{ cur: b.active }" @click="switchTo(b)">
+            <span>{{ b.active ? '●' : '○' }} {{ b.title }}</span>
+            <span class="dim">{{ b.name }}<template v-if="b.open"> · {{ b.open }} open</template></span>
+          </button>
+          <div v-if="boards.length < 2" class="dim bdr-drop-h">Agents add boards with <code>boardr new NAME</code></div>
+        </div>
+      </span>
       <span class="grow" />
       <span class="dim">{{ currentSlideNo }} / {{ total }}</span>
     </header>
+
+    <div v-if="switching" class="bdr-switching">Switching to “{{ switching }}”…</div>
 
     <!-- toolbar -->
     <div class="bdr-bar">
@@ -329,7 +368,14 @@ html.bdr-has-head #app { padding-top: 36px; box-sizing: border-box; height: 100v
 .bdr-head { position: fixed; top: 0; left: 0; right: 0; height: 36px; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #14161a; border-bottom: 1px solid #ffffff1f; pointer-events: auto; }
 .bdr-brand { font-weight: 800; font-size: 15px; letter-spacing: .02em; color: #ffd84d; }
 .bdr-brand::before { content: '▤'; margin-right: 6px; opacity: .9; }
-.bdr-title { color: #cfd3da; font-size: 13px; }
+.bdr-title { color: #cfd3da; font-size: 13px; background: none; border: 0; cursor: pointer; padding: 4px 6px; border-radius: 6px; font-family: inherit; }
+.bdr-title:hover { background: #ffffff14; }
+.bdr-menu { position: relative; }
+.bdr-drop { position: absolute; top: 32px; left: 0; min-width: 280px; padding: 6px; border-radius: 10px; background: #1d1f24; border: 1px solid #ffffff2a; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.bdr-drop-h { padding: 4px 8px; font-size: 11px; }
+.bdr-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: #eee; font-size: 13px; cursor: pointer; text-align: left; }
+.bdr-item:hover { background: #ffffff14; } .bdr-item.cur { color: #ffd84d; }
+.bdr-switching { position: fixed; inset: 36px 0 0 0; display: flex; align-items: center; justify-content: center; background: #000000b0; color: #fff; font-size: 18px; pointer-events: auto; }
 ::highlight(bdr) { background: rgba(255, 216, 77, 0.35); }
 .bdr-root, .bdr-root * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; letter-spacing: normal; text-transform: none; }
 .bdr-root { position: fixed; inset: 0; z-index: 2000; pointer-events: none; font-size: 13px; line-height: 1.4; color: #eee; }

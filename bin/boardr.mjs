@@ -14,13 +14,14 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // ---- args ----------------------------------------------------------------
 const argv = process.argv.slice(2);
-const sub = ["stop", "status", "templates", "comments", "reply", "watch"].includes(argv[0]) ? argv.shift() : "start";
+const sub = ["stop", "status", "templates", "comments", "reply", "watch", "boards", "new", "use"].includes(argv[0]) ? argv.shift() : "start";
 const opts = { template: null, ports: process.env.BOARDR_PORTS ?? null, addr: null, open: true, foreground: false, dir: process.cwd(),
-  onlyOpen: false, json: false, resolve: false, follow: false, positional: [] };
+  onlyOpen: false, json: false, resolve: false, follow: false, board: null, positional: [] };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   const val = () => argv[++i] ?? usage(`missing value for ${a}`);
-  if (sub === "reply" && !a.startsWith("-")) opts.positional.push(a);
+  if (["reply", "new", "use"].includes(sub) && !a.startsWith("-")) opts.positional.push(a);
+  else if (a === "-b" || a === "--board") opts.board = val();
   else if (a === "--open") opts.onlyOpen = true;
   else if (a === "--json") opts.json = true;
   else if (a === "--resolve") opts.resolve = true;
@@ -43,10 +44,16 @@ function usage(err) {
   boardr status               print URL and pid
   boardr templates            list templates
 
+boards (a project can have several; one is live at a time, the human can browse all):
+  boardr boards               list boards, the live one marked
+  boardr new NAME [-t TPL]    create a board under .boardr/boards/NAME/ (does not go live)
+  boardr use NAME             make NAME the live board (restarts the server on the same port)
+
 for agents (comments the human leaves on the board):
   boardr comments [--open] [--json]      print comments as Markdown (or JSON)
   boardr reply ID "text" [--resolve]     answer a comment, optionally resolve it
   boardr watch [--follow]                print each new human comment/reply as it arrives
+  (comment commands act on the live board; -b NAME picks another)
 
 options:
   -t, --template NAME   scaffold from a template if no deck exists (default: ceo-briefing)
@@ -61,7 +68,16 @@ options:
 
 const dir = opts.dir;
 const boardDir = path.join(dir, ".boardr");
-const deckPath = path.join(boardDir, "slides.md");
+const boardsDir = path.join(boardDir, "boards");
+const activePath = path.join(boardDir, "active");
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const boardPath = (n) => path.join(boardsDir, n);
+const listBoards = () => { try { return fs.readdirSync(boardsDir, { withFileTypes: true }).filter((e) => e.isDirectory() && NAME.test(e.name) && fs.existsSync(path.join(boardsDir, e.name, "slides.md"))).map((e) => e.name).sort(); } catch { return []; } };
+const activeName = () => {
+  let n = ""; try { n = fs.readFileSync(activePath, "utf8").trim(); } catch {}
+  const all = listBoards();
+  return all.includes(n) ? n : all.includes("main") ? "main" : all[0] ?? "main";
+};
 const infoPath = path.join(boardDir, "server.json");
 const logPath = path.join(boardDir, "server.log");
 
@@ -121,17 +137,39 @@ function copyDir(src, dst) {
   }
 }
 
+const WIDGET = ["vite.config.ts", "global-top.vue"];
+const installManaged = (name) => { for (const f of WIDGET) fs.copyFileSync(path.join(root, "widget", f), path.join(boardPath(name), f)); };
+
+// Older layout: one deck directly in .boardr/. Move it into boards/main.
+function migrate() {
+  const legacy = path.join(boardDir, "slides.md");
+  if (!fs.existsSync(legacy) || fs.existsSync(boardPath("main"))) return;
+  fs.mkdirSync(boardPath("main"), { recursive: true });
+  for (const f of ["slides.md", "components", "public", "snippets", "comments.json"]) {
+    const from = path.join(boardDir, f);
+    if (fs.existsSync(from)) fs.renameSync(from, path.join(boardPath("main"), f));
+  }
+  for (const f of WIDGET) fs.rmSync(path.join(boardDir, f), { force: true });
+}
+
+function createBoard(name, template) {
+  if (!NAME.test(name)) { console.error(`boardr: bad board name "${name}" (letters, digits, . _ -)`); process.exit(2); }
+  if (fs.existsSync(boardPath(name))) { console.error(`boardr: board "${name}" already exists`); process.exit(1); }
+  if (!listTemplates().includes(template)) { console.error(`boardr: unknown template "${template}". Available: ${listTemplates().join(", ")}`); process.exit(2); }
+  copyDir(path.join(templatesDir, template), boardPath(name));
+  installManaged(name);
+}
+
 function scaffold() {
   fs.mkdirSync(boardDir, { recursive: true });
   const notes = [];
-  if (!fs.existsSync(deckPath)) {
-    const name = opts.template ?? "ceo-briefing";
-    if (!listTemplates().includes(name)) { console.error(`boardr: unknown template "${name}". Available: ${listTemplates().join(", ")}`); process.exit(2); }
-    copyDir(path.join(templatesDir, name), boardDir);
-  } else if (opts.template) notes.push(`deck already exists; ignoring --template ${opts.template}`);
+  migrate();
+  if (!listBoards().length) createBoard("main", opts.template ?? "ceo-briefing");
+  else if (opts.template && sub === "start") notes.push(`boards exist; ignoring --template ${opts.template} (use: boardr new NAME -t ${opts.template})`);
+  if (!fs.existsSync(activePath)) fs.writeFileSync(activePath, activeName() + "\n");
   // Managed files: always overwritten so upgrades reach existing boards (agent instructions included).
   fs.copyFileSync(path.join(templatesDir, "BOARDR.md"), path.join(boardDir, "BOARDR.md"));
-  for (const f of ["vite.config.ts", "global-top.vue"]) fs.copyFileSync(path.join(root, "widget", f), path.join(boardDir, f));
+  for (const n of listBoards()) installManaged(n);
   return notes;
 }
 
@@ -143,10 +181,11 @@ function openBrowser(url) {
 function printPrompt(url, reused) {
   console.log(`Your human just ${reused ? "(re)opened" : "opened"} a boardr for this project.
   Board:  ${url}
-  Deck:   .boardr/slides.md
+  Deck:   .boardr/boards/${activeName()}/slides.md  (live board "${activeName()}"; other boards: boardr boards)
 Read .boardr/BOARDR.md now. It explains the deck format, the standard
 briefing structure, and how comments from the human reach you. Start by reading the
-current deck, then update it deliberately.
+current deck, then update it deliberately. For a bigger new piece of work, build a fresh board:
+\`boardr new NAME\`, edit its slides.md, then \`boardr use NAME\` when it is ready; the old board stays browsable.
 
 Comments: the human annotates the board in the browser. Nothing notifies you unless you
 arrange it. If your harness can run a background process that wakes you on each output
@@ -187,17 +226,22 @@ if (sub === "stop") {
 }
 
 // ---- comments (agent side) -----------------------------------------------
-const commentsPath = path.join(boardDir, "comments.json");
+const targetBoard = () => {
+  const n = opts.board ?? activeName();
+  if (!listBoards().includes(n)) { console.error(`boardr: no board "${n}". Run: boardr boards`); process.exit(1); }
+  return n;
+};
+const commentsPath = () => path.join(boardPath(targetBoard()), "comments.json");
 function readComments() {
   try {
-    const raw = JSON.parse(fs.readFileSync(commentsPath, "utf8"));
+    const raw = JSON.parse(fs.readFileSync(commentsPath(), "utf8"));
     return (Array.isArray(raw?.comments) ? raw.comments : []).filter((c) => c && typeof c.id === "string");
   } catch { return []; }
 }
 function writeComments(comments) {
-  const tmp = `${commentsPath}.${process.pid}.tmp`;
+  const cp = commentsPath(), tmp = `${cp}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify({ version: 1, comments }, null, 2) + "\n");
-  fs.renameSync(tmp, commentsPath);
+  fs.renameSync(tmp, cp);
 }
 function renderComment(c, tag = "") {
   const a = c.anchor ?? {};
@@ -234,40 +278,67 @@ if (sub === "reply") {
 }
 
 if (sub === "watch") {
-  // Print each NEW human comment or reply. With --follow, keep going (one block per event).
-  const seen = new Map(readComments().map((c) => [c.id, (c.replies ?? []).filter((r) => r.author === "human").length + ":" + c.status]));
+  // Print each NEW human comment or reply on the live board (follows `boardr use`). With --follow, keep going.
+  const seenBy = new Map();
+  const keyOf = (c) => (c.replies ?? []).filter((r) => r.author === "human").length + ":" + c.status;
   const check = () => {
-    for (const c of readComments()) {
-      const key = (c.replies ?? []).filter((r) => r.author === "human").length + ":" + c.status;
-      const prev = seen.get(c.id);
+    const board = targetBoard();
+    const list = readComments();
+    if (!seenBy.has(board)) { seenBy.set(board, new Map(list.map((c) => [c.id, keyOf(c)]))); return; }   // first sight: baseline
+    const seen = seenBy.get(board);
+    for (const c of list) {
+      const key = keyOf(c), prev = seen.get(c.id);
       if (prev === key) continue;
       seen.set(c.id, key);
       const humanTurn = c.author === "human" && (c.replies ?? []).at(-1)?.author !== "agent";
-      if (prev === undefined) console.log(renderComment(c, "NEW COMMENT"));
-      else if (c.status === "open" && humanTurn) console.log(renderComment(c, "NEW REPLY"));
+      if (prev === undefined) console.log(renderComment(c, `NEW COMMENT · board ${board}`));
+      else if (c.status === "open" && humanTurn) console.log(renderComment(c, `NEW REPLY · board ${board}`));
       else continue;
       if (!opts.follow) process.exit(0);
     }
   };
-  fs.mkdirSync(boardDir, { recursive: true });
-  let t; fs.watch(boardDir, (_e, f) => { if (f && f.startsWith("comments.json") && !f.endsWith(".tmp")) { clearTimeout(t); t = setTimeout(check, 100); } });
+  check();
+  let last = "";
+  setInterval(() => {
+    let sig = ""; try { const st = fs.statSync(commentsPath()); sig = st.mtimeMs + ":" + st.size; } catch {}
+    if (sig !== last) { last = sig; check(); }
+  }, 600);
   console.error("(boardr) watching for comments…");
   await new Promise(() => {});
 }
 
-// start
+// start / boards / new / use
+if (fs.existsSync(boardDir)) migrate();
 const notes = scaffold();
+if (sub === "boards") {
+  const act = activeName();
+  for (const n of listBoards()) console.log(`${n === act ? "*" : " "} ${n}`);
+  process.exit(0);
+}
+if (sub === "new") {
+  const name = opts.positional[0] ?? usage("new needs a name: boardr new NAME [-t TEMPLATE]");
+  createBoard(name, opts.template ?? "ceo-briefing");
+  console.log(`created board "${name}": edit ${path.relative(process.cwd(), path.join(boardPath(name), "slides.md"))}\nwhen it is ready: boardr use ${name}   (the live board stays "${activeName()}" until then)`);
+  process.exit(0);
+}
+if (sub === "use") {
+  const name = opts.positional[0] ?? usage("use needs a name: boardr use NAME");
+  if (!listBoards().includes(name)) { console.error(`boardr: no board "${name}". Run: boardr boards`); process.exit(1); }
+  fs.writeFileSync(activePath, name + "\n");
+}
+const board = activeName();
 let running = await status();
 let keepPort = null;
-if (running && running.widgetHash !== widgetHash()) {
-  console.error("(boardr) the running board is outdated; restarting it");
+if (running && (running.widgetHash !== widgetHash() || running.board !== board)) {
+  if (running.board === board) console.error("(boardr) the running board is outdated; restarting it");
   try { process.kill(-running.pid, "SIGTERM"); } catch { try { process.kill(running.pid, "SIGTERM"); } catch {} }
   fs.rmSync(infoPath, { force: true });
   keepPort = running.port;
   for (let i = 0; i < 20 && alive(running.pid); i++) await sleep(150);
   running = null;
 }
-if (running) { openBrowser(running.url); printPrompt(running.url, true); notes.forEach((n) => console.error(`(boardr) ${n}`)); process.exit(0); }
+const announce = (u, reused) => sub === "use" ? console.log(`live board is now "${board}": ${u}`) : printPrompt(u, reused);
+if (running) { openBrowser(running.url); announce(running.url, true); notes.forEach((n) => console.error(`(boardr) ${n}`)); process.exit(0); }
 
 let host = "127.0.0.1", spec = opts.ports;
 if (keepPort && !spec && !opts.addr) spec = String(keepPort);
@@ -279,16 +350,18 @@ if (opts.addr) {
 const port = await pickPort(host, spec);
 
 const slidev = findSlidev();
+const live = boardPath(board);
+const env = { ...process.env, BOARDR_DIR: live, BOARDR_BIN: fileURLToPath(import.meta.url), BOARDR_PROJECT: dir };
 const slidevArgs = [slidev, "slides.md", "--port", String(port), "--bind", host, "--open", "false"];
 const urlHost = host === "0.0.0.0" ? "127.0.0.1" : host;
 const url = `http://${urlHost}:${port}`;
 
 if (opts.foreground) {
-  const c = spawn(process.execPath, slidevArgs, { cwd: boardDir, stdio: "inherit", env: { ...process.env, BOARDR_DIR: boardDir } });
+  const c = spawn(process.execPath, slidevArgs, { cwd: live, stdio: "inherit", env });
   c.on("exit", (code) => process.exit(code ?? 0));
 } else {
   const log = fs.openSync(logPath, "a");
-  const child = spawn(process.execPath, slidevArgs, { cwd: boardDir, detached: true, stdio: ["ignore", log, log], env: { ...process.env, BOARDR_DIR: boardDir } });
+  const child = spawn(process.execPath, slidevArgs, { cwd: live, detached: true, stdio: ["ignore", log, log], env });
   child.unref();
   let exited = false; child.on("exit", () => { exited = true; });
   const deadline = Date.now() + 120_000;
@@ -297,7 +370,7 @@ if (opts.foreground) {
     const tail = fs.readFileSync(logPath, "utf8").split("\n").slice(-15).join("\n");
     console.error(`boardr: server failed to start. See ${logPath}\n${tail}`); process.exit(1);
   }
-  fs.writeFileSync(infoPath, JSON.stringify({ url, host, port, pid: child.pid, widgetHash: widgetHash(), deck: deckPath, started: new Date().toISOString() }, null, 2));
-  openBrowser(url); printPrompt(url, false); notes.forEach((n) => console.error(`(boardr) ${n}`));
+  fs.writeFileSync(infoPath, JSON.stringify({ url, host, port, pid: child.pid, widgetHash: widgetHash(), board, deck: path.join(live, "slides.md"), started: new Date().toISOString() }, null, 2));
+  openBrowser(url); announce(url, false); notes.forEach((n) => console.error(`(boardr) ${n}`));
   process.exit(0);
 }
