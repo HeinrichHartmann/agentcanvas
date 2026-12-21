@@ -1,5 +1,5 @@
 {
-  "name": "boardr",
+  "name": "agentcanvas",
   "version": "0.1.0",
   "description": "Hot-reloading briefing board for agent-human collaboration",
   "scripts": {},
@@ -11,14 +11,14 @@
     "@slidev/theme-default": "0.25.0"
   },
   "bin": {
-    "boardr": "bin/boardr.mjs"
+    "agentcanvas": "bin/agentcanvas.mjs"
   },
   "engines": {
     "node": ">=22.12"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/HeinrichHartmann/boardr.git"
+    "url": "git+https://github.com/HeinrichHartmann/agentcanvas.git"
   },
   "files": [
     "bin",

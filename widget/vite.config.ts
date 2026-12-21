@@ -1,4 +1,4 @@
-// MANAGED BY BOARDR: overwritten on every `boardr` start. Do not edit.
+// MANAGED BY AGENTCANVAS: overwritten on every `agentcanvas` start. Do not edit.
 // Adds a small comments API to the Slidev dev server and pushes live updates.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -6,9 +6,9 @@ import crypto from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-const dir = process.env.BOARDR_DIR || process.cwd()
+const dir = process.env.AGENTCANVAS_DIR || process.cwd()
 const file = path.join(dir, 'comments.json')
-const boardsDir = path.dirname(dir) // .boardr/boards; this server serves boardsDir/<active>
+const boardsDir = path.dirname(dir) // .agentcanvas/boards; this server serves boardsDir/<active>
 const active = path.basename(dir)
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 
@@ -77,17 +77,17 @@ function send(res: ServerResponse, code: number, data: unknown) {
 
 export default {
   plugins: [{
-    name: 'boardr-comments',
+    name: 'agentcanvas-comments',
     configureServer(server: any) {
       fs.mkdirSync(dir, { recursive: true })
       server.watcher.add(file)
       const notify = (p: string) => {
-        if (path.resolve(p) === path.resolve(file)) server.ws.send({ type: 'custom', event: 'boardr:comments', data: {} })
+        if (path.resolve(p) === path.resolve(file)) server.ws.send({ type: 'custom', event: 'agentcanvas:comments', data: {} })
       }
       server.watcher.on('change', notify)
       server.watcher.on('add', notify)
 
-      server.middlewares.use('/__boardr/boards', async (req: IncomingMessage, res: ServerResponse) => {
+      server.middlewares.use('/__agentcanvas/boards', async (req: IncomingMessage, res: ServerResponse) => {
         try {
           if (req.method === 'GET') return send(res, 200, { active, boards: listBoards() })
           if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' })
@@ -95,8 +95,8 @@ export default {
           const b = await body(req)
           const name = str(b.name, 64)
           if (!NAME.test(name) || !fs.existsSync(path.join(boardsDir, name, 'slides.md'))) return send(res, 404, { error: 'no such board' })
-          const bin = process.env.BOARDR_BIN, project = process.env.BOARDR_PROJECT
-          if (!bin || !project) return send(res, 501, { error: 'switching needs the boardr launcher' })
+          const bin = process.env.AGENTCANVAS_BIN, project = process.env.AGENTCANVAS_PROJECT
+          if (!bin || !project) return send(res, 501, { error: 'switching needs the agentcanvas launcher' })
           // The launcher restarts this very server on the other board, so it must outlive us.
           spawn(process.execPath, [bin, 'use', name, '--no-open', '-d', project], { detached: true, stdio: 'ignore' }).unref()
           send(res, 202, { ok: true, name })
@@ -105,14 +105,14 @@ export default {
         }
       })
 
-      server.middlewares.use('/__boardr/templates', (req: IncomingMessage, res: ServerResponse) => {
-        const bin = process.env.BOARDR_BIN, project = process.env.BOARDR_PROJECT
-        if (!bin || !project) return send(res, 501, { error: 'needs the boardr launcher' })
+      server.middlewares.use('/__agentcanvas/templates', (req: IncomingMessage, res: ServerResponse) => {
+        const bin = process.env.AGENTCANVAS_BIN, project = process.env.AGENTCANVAS_PROJECT
+        if (!bin || !project) return send(res, 501, { error: 'needs the agentcanvas launcher' })
         const out = spawnSync(process.execPath, [bin, 'templates', '-d', project], { encoding: 'utf8' }).stdout || ''
         send(res, 200, { templates: out.split('\n').filter(Boolean).map((l) => l.trim().split(/\s+/)[0]) })
       })
 
-      server.middlewares.use('/__boardr/new', async (req: IncomingMessage, res: ServerResponse) => {
+      server.middlewares.use('/__agentcanvas/new', async (req: IncomingMessage, res: ServerResponse) => {
         try {
           if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' })
           if (!sameOrigin(req)) return send(res, 403, { error: 'forbidden origin' })
@@ -121,8 +121,8 @@ export default {
           const template = str(b.template, 64) || 'briefing'
           const brief = str(b.brief, 4000).trim()
           if (!title || !NAME.test(template)) return send(res, 400, { error: 'title and a valid template are required' })
-          const bin = process.env.BOARDR_BIN, project = process.env.BOARDR_PROJECT
-          if (!bin || !project) return send(res, 501, { error: 'needs the boardr launcher' })
+          const bin = process.env.AGENTCANVAS_BIN, project = process.env.AGENTCANVAS_PROJECT
+          if (!bin || !project) return send(res, 501, { error: 'needs the agentcanvas launcher' })
           const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'board'
           let name = base
           for (let i = 2; fs.existsSync(path.join(boardsDir, name)); i++) name = `${base}-${i}`
@@ -135,7 +135,7 @@ export default {
         }
       })
 
-      server.middlewares.use('/__boardr/comments', async (req: IncomingMessage, res: ServerResponse) => {
+      server.middlewares.use('/__agentcanvas/comments', async (req: IncomingMessage, res: ServerResponse) => {
         try {
           const id = (req.url || '/').replace(/^\//, '').split('?')[0]
           if (req.method === 'GET') return send(res, 200, read())

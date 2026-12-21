@@ -1,11 +1,11 @@
-# boardr: the briefing board for this project
+# agentcanvas: the briefing board for this project
 
 This project has a live **board**: a Slidev deck that your human reads in a browser to
 catch up in five minutes. **You own it.** Keep it current and curated.
 
-- **Deck:** `.boardr/slides.md`. Edit this file; the browser updates within a second.
-- **URL:** `.boardr/server.json` (`url`). If the file is missing, the board is not running: ask your human to run `boardr`, or run `boardr --no-open` yourself.
-- **Images:** put files in `.boardr/public/` and reference them as `![alt](/name.png)`.
+- **Deck:** `.agentcanvas/slides.md`. Edit this file; the browser updates within a second.
+- **URL:** `.agentcanvas/server.json` (`url`). If the file is missing, the board is not running: ask your human to run `agentcanvas`, or run `agentcanvas --no-open` yourself.
+- **Images:** put files in `.agentcanvas/public/` and reference them as `![alt](/name.png)`.
 - **Comments:** see below.
 
 ## Rules
@@ -30,39 +30,39 @@ catch up in five minutes. **You own it.** Keep it current and curated.
 - A slide can start with its own frontmatter: `layout: two-cols`, `layout: center`, `layout: cover`.
 - Mermaid: a fenced block with language `mermaid`.
 - Tables, code fences, images and HTML work. Speaker notes: an HTML comment at the end of a slide.
-- Components in `.boardr/components/` are available by name: `<Chip kind="good">on track</Chip>` (`good`, `warn`, `bad`, or omit for neutral).
+- Components in `.agentcanvas/components/` are available by name: `<Chip kind="good">on track</Chip>` (`good`, `warn`, `bad`, or omit for neutral).
 
 ## Boards
 
-A project can have several boards under `.boardr/boards/NAME/`; one is live. The human browses all of them
+A project can have several boards under `.agentcanvas/boards/NAME/`; one is live. The human browses all of them
 from the menu in the header and can switch. The deck path in the startup output is the live one.
 
 - For a bigger new piece of work (a feature, a design review), do not rewrite the live deck. Run
-  `boardr new NAME [-t blank]`, build the deck in `.boardr/boards/NAME/slides.md`, and when it is ready run
-  `boardr use NAME`. The old board is kept and stays browsable.
-- Boards come from templates (`boardr templates`): project `.boardr/templates`, then the user's `~/.config/boardr/templates`, then the built-in ones. Each board has an `INSTRUCTIONS.md` with the rules for its kind; read it together with this file.
-- `boardr boards` lists them (`*` = live). Comment commands act on the live board; `-b NAME` picks another.
+  `agentcanvas new NAME [-t blank]`, build the deck in `.agentcanvas/boards/NAME/slides.md`, and when it is ready run
+  `agentcanvas use NAME`. The old board is kept and stays browsable.
+- Boards come from templates (`agentcanvas templates`): project `.agentcanvas/templates`, then the user's `~/.config/agentcanvas/templates`, then the built-in ones. Each board has an `INSTRUCTIONS.md` with the rules for its kind; read it together with this file.
+- `agentcanvas boards` lists them (`*` = live). Comment commands act on the live board; `-b NAME` picks another.
 
 ## Comments
 
 Your human can leave comments on the board: they select text or click an element and write a note,
-which shows as a yellow post-it pin on the slide. Comments are stored in `.boardr/comments.json`.
+which shows as a yellow post-it pin on the slide. Comments are stored in `.agentcanvas/comments.json`.
 **Do not edit that file by hand; use these commands:**
 
 ```
-boardr comments --open              # open comments, as Markdown: slide, quoted text, note, thread
-boardr reply ID "what you did" --resolve   # answer a comment (drop --resolve to just reply or ask)
-boardr watch --follow               # prints each new comment or human reply as it arrives
+agentcanvas comments --open              # open comments, as Markdown: slide, quoted text, note, thread
+agentcanvas reply ID "what you did" --resolve   # answer a comment (drop --resolve to just reply or ask)
+agentcanvas watch --follow               # prints each new comment or human reply as it arrives
 ```
 
 How to work with them:
 
-1. When you start work on the deck, run `boardr comments --open` first.
-2. For each comment: change the deck to address it, then `boardr reply ID "<what you changed>" --resolve`.
+1. When you start work on the deck, run `agentcanvas comments --open` first.
+2. For each comment: change the deck to address it, then `agentcanvas reply ID "<what you changed>" --resolve`.
 3. If a comment is unclear or you disagree, reply with a question or your reason and leave it open.
 4. A comment on text you have since rewritten shows as "outdated" to the human; reply and resolve it once handled.
 5. **Get notified.** Nothing wakes you when a comment arrives unless your harness does it. If it can run a
    background process that wakes you on each output line (Claude Code: the `Monitor` tool, long timeout,
-   re-arm on expiry), run `boardr watch --follow` that way as soon as the board is up, once only. Each
+   re-arm on expiry), run `agentcanvas watch --follow` that way as soon as the board is up, once only. Each
    `NEW COMMENT` or `NEW REPLY` is your cue to run steps 1-3. If your harness has no such feature, run
-   `boardr comments --open` at the start of every turn instead.
+   `agentcanvas comments --open` at the start of every turn instead.

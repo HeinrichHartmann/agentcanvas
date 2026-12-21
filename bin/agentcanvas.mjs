@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// boardr: a live briefing board shared between a human and the agents of a project.
-// Launcher: scaffolds .boardr/, starts a Slidev server detached in the background,
+// agentcanvas: a live briefing board shared between a human and the agents of a project.
+// Launcher: scaffolds .agentcanvas/, starts a Slidev server detached in the background,
 // opens the browser, and prints a prompt for the agent that ran it.
 import fs from "node:fs";
 import path from "node:path";
@@ -16,7 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // ---- args ----------------------------------------------------------------
 const argv = process.argv.slice(2);
 const sub = ["stop", "status", "templates", "comments", "reply", "watch", "boards", "new", "use"].includes(argv[0]) ? argv.shift() : "start";
-const opts = { template: null, ports: process.env.BOARDR_PORTS ?? null, addr: null, open: true, foreground: false, dir: process.cwd(),
+const opts = { template: null, ports: process.env.AGENTCANVAS_PORTS ?? null, addr: null, open: true, foreground: false, dir: process.cwd(),
   onlyOpen: false, json: false, resolve: false, follow: false, board: null, title: null, brief: null, use: false, positional: [] };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -40,30 +40,30 @@ for (let i = 0; i < argv.length; i++) {
   else usage(`unknown argument: ${a}`);
 }
 function usage(err) {
-  if (err) console.error(`boardr: ${err}\n`);
-  console.log(`boardr: live briefing board for you and your agents
+  if (err) console.error(`agentcanvas: ${err}\n`);
+  console.log(`agentcanvas: live briefing board for you and your agents
 
-  boardr [options]            start (or reuse) the board for this directory
-  boardr stop                 stop this directory's board
-  boardr status               print URL and pid
-  boardr templates            list templates (project .boardr/templates, then ~/.config/boardr/templates, then built-in)
+  agentcanvas [options]            start (or reuse) the board for this directory
+  agentcanvas stop                 stop this directory's board
+  agentcanvas status               print URL and pid
+  agentcanvas templates            list templates (project .agentcanvas/templates, then ~/.config/agentcanvas/templates, then built-in)
 
 boards (a project can have several; one is live at a time, the human can browse all):
-  boardr boards               list boards, the live one marked
-  boardr new NAME [-t TPL]    create a board under .boardr/boards/NAME/ (does not go live)
+  agentcanvas boards               list boards, the live one marked
+  agentcanvas new NAME [-t TPL]    create a board under .agentcanvas/boards/NAME/ (does not go live)
                               [--title T] [--brief "what it should cover"] [--use: go live now]
-  boardr use NAME             make NAME the live board (restarts the server on the same port)
+  agentcanvas use NAME             make NAME the live board (restarts the server on the same port)
 
 for agents (comments the human leaves on the board):
-  boardr comments [--open] [--json]      print comments as Markdown (or JSON)
-  boardr reply ID "text" [--resolve]     answer a comment, optionally resolve it
-  boardr watch [--follow]                print each new human comment/reply as it arrives
+  agentcanvas comments [--open] [--json]      print comments as Markdown (or JSON)
+  agentcanvas reply ID "text" [--resolve]     answer a comment, optionally resolve it
+  agentcanvas watch [--follow]                print each new human comment/reply as it arrives
   (comment commands act on the live board; -b NAME picks another)
 
 options:
   -t, --template NAME   scaffold from a template if no deck exists (default: briefing)
   -p, --port N|A-B      listen on port N, or on the first free port in range A-B, e.g. 2000-3000
-                        (default: any free port; env BOARDR_PORTS sets the default)
+                        (default: any free port; env AGENTCANVAS_PORTS sets the default)
   -a, --addr HOST:PORT  bind to this address, e.g. 0.0.0.0:23123 (default: 127.0.0.1)
   -d, --dir PATH        project directory (default: current)
       --no-open         don't open a browser
@@ -72,7 +72,14 @@ options:
 }
 
 const dir = opts.dir;
-const boardDir = path.join(dir, ".boardr");
+const boardDir = path.join(dir, ".agentcanvas");
+// Projects from before the rename (when this tool was called boardr) keep their boards.
+const legacyDir = path.join(dir, ".boardr");
+if (fs.existsSync(legacyDir) && !fs.existsSync(boardDir)) {
+  fs.renameSync(legacyDir, boardDir);
+  fs.rmSync(path.join(boardDir, "BOARDR.md"), { force: true });
+  fs.rmSync(path.join(boardDir, "server.json"), { force: true });   // paths inside are stale
+}
 const boardsDir = path.join(boardDir, "boards");
 const activePath = path.join(boardDir, "active");
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -105,7 +112,7 @@ async function pickPort(host, spec) {
   const lo = Number(m[1]), hi = Number(m[2] ?? m[1]);
   if (lo > hi || hi > 65535) usage(`bad port range "${spec}"`);
   for (let p = lo; p <= hi; p++) { const got = await tryPort(host, p); if (got) return got; }
-  console.error(`boardr: no free port in ${spec}`); process.exit(1);
+  console.error(`agentcanvas: no free port in ${spec}`); process.exit(1);
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -120,7 +127,7 @@ function findSlidev() {
     }
     d = path.dirname(d);
   }
-  throw new Error("could not find @slidev/cli; reinstall boardr");
+  throw new Error("could not find @slidev/cli; reinstall agentcanvas");
 }
 
 // Identifies the managed widget files a server was started with. A server started with other
@@ -132,8 +139,8 @@ const widgetHash = () => {
 };
 
 const templatesDir = path.join(root, "templates");
-// Lookup order: project (.boardr/templates), then the user's global set, then the ones shipped with boardr.
-const globalTemplatesDir = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "boardr", "templates");
+// Lookup order: project (.agentcanvas/templates), then the user's global set, then the ones shipped with agentcanvas.
+const globalTemplatesDir = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "agentcanvas", "templates");
 const templateSources = () => [["project", path.join(boardDir, "templates")], ["global", globalTemplatesDir], ["built-in", templatesDir]];
 const dirsIn = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith("_")).map((e) => e.name); } catch { return []; } };
 function resolveTemplate(name) {
@@ -157,7 +164,7 @@ const installManaged = (name) => {
   copyDir(path.join(templatesDir, "_shared"), boardPath(name));   // shared components (Chip) for boards made before they existed; never overwrites
 };
 
-// Older layout: one deck directly in .boardr/. Move it into boards/main.
+// Older layout: one deck directly in .agentcanvas/. Move it into boards/main.
 function migrate() {
   const legacy = path.join(boardDir, "slides.md");
   if (!fs.existsSync(legacy) || fs.existsSync(boardPath("main"))) return;
@@ -170,10 +177,10 @@ function migrate() {
 }
 
 function createBoard(name, template) {
-  if (!NAME.test(name)) { console.error(`boardr: bad board name "${name}" (letters, digits, . _ -)`); process.exit(2); }
-  if (fs.existsSync(boardPath(name))) { console.error(`boardr: board "${name}" already exists`); process.exit(1); }
+  if (!NAME.test(name)) { console.error(`agentcanvas: bad board name "${name}" (letters, digits, . _ -)`); process.exit(2); }
+  if (fs.existsSync(boardPath(name))) { console.error(`agentcanvas: board "${name}" already exists`); process.exit(1); }
   const t = resolveTemplate(template);
-  if (!t) { console.error(`boardr: unknown template "${template}". Available: ${listTemplates().join(", ")}`); process.exit(2); }
+  if (!t) { console.error(`agentcanvas: unknown template "${template}". Available: ${listTemplates().join(", ")}`); process.exit(2); }
   copyDir(t.path, boardPath(name));
   copyDir(path.join(templatesDir, "_shared"), boardPath(name));   // shared components (Chip); a template's own files win
   installManaged(name);
@@ -184,10 +191,10 @@ function scaffold() {
   const notes = [];
   migrate();
   if (!listBoards().length) createBoard("main", opts.template ?? "briefing");
-  else if (opts.template && sub === "start") notes.push(`boards exist; ignoring --template ${opts.template} (use: boardr new NAME -t ${opts.template})`);
+  else if (opts.template && sub === "start") notes.push(`boards exist; ignoring --template ${opts.template} (use: agentcanvas new NAME -t ${opts.template})`);
   if (!fs.existsSync(activePath)) fs.writeFileSync(activePath, activeName() + "\n");
   // Managed files: always overwritten so upgrades reach existing boards (agent instructions included).
-  fs.copyFileSync(path.join(templatesDir, "BOARDR.md"), path.join(boardDir, "BOARDR.md"));
+  fs.copyFileSync(path.join(templatesDir, "AGENTCANVAS.md"), path.join(boardDir, "AGENTCANVAS.md"));
   for (const n of listBoards()) installManaged(n);
   return notes;
 }
@@ -198,25 +205,25 @@ function openBrowser(url) {
 }
 
 function printPrompt(url, reused) {
-  console.log(`Your human just ${reused ? "(re)opened" : "opened"} a boardr for this project.
+  console.log(`Your human just ${reused ? "(re)opened" : "opened"} a agentcanvas for this project.
   Board:  ${url}
-  Deck:   .boardr/boards/${activeName()}/slides.md  (live board "${activeName()}"; other boards: boardr boards)
-Read .boardr/BOARDR.md now. It explains the deck format, the standard
+  Deck:   .agentcanvas/boards/${activeName()}/slides.md  (live board "${activeName()}"; other boards: agentcanvas boards)
+Read .agentcanvas/AGENTCANVAS.md now. It explains the deck format, the standard
 briefing structure, and how comments from the human reach you. Start by reading the
-current deck, then update it deliberately.${fs.existsSync(path.join(boardPath(activeName()), "INSTRUCTIONS.md")) ? `\nAlso read .boardr/boards/${activeName()}/INSTRUCTIONS.md: the rules for this kind of board.` : ""}
+current deck, then update it deliberately.${fs.existsSync(path.join(boardPath(activeName()), "INSTRUCTIONS.md")) ? `\nAlso read .agentcanvas/boards/${activeName()}/INSTRUCTIONS.md: the rules for this kind of board.` : ""}
 For a bigger new piece of work, build a fresh board:
-\`boardr new NAME\`, edit its slides.md, then \`boardr use NAME\` when it is ready; the old board stays browsable.
+\`agentcanvas new NAME\`, edit its slides.md, then \`agentcanvas use NAME\` when it is ready; the old board stays browsable.
 
 Comments: the human annotates the board in the browser. Nothing notifies you unless you
 arrange it. If your harness can run a background process that wakes you on each output
 line (Claude Code: the Monitor tool), start this now, long-lived, and do not start it twice:
-  boardr watch --follow
-Each NEW COMMENT / NEW REPLY it prints means: run \`boardr comments --open\`, change the
-deck, then \`boardr reply ID "what you changed" --resolve\`. Without such a feature, run
-\`boardr comments --open\` at the start of every turn.`);
+  agentcanvas watch --follow
+Each NEW COMMENT / NEW REPLY it prints means: run \`agentcanvas comments --open\`, change the
+deck, then \`agentcanvas reply ID "what you changed" --resolve\`. Without such a feature, run
+\`agentcanvas comments --open\` at the start of every turn.`);
   if (process.env.SSH_CONNECTION) {
     const { port } = new URL(url);
-    console.error(`\n(boardr) Remote session: from your own machine run\n  ssh -L ${port}:127.0.0.1:${port} <this-host>\nand open http://127.0.0.1:${port}  (or start with -a <tailscale-ip>:PORT)`);
+    console.error(`\n(agentcanvas) Remote session: from your own machine run\n  ssh -L ${port}:127.0.0.1:${port} <this-host>\nand open http://127.0.0.1:${port}  (or start with -a <tailscale-ip>:PORT)`);
   }
 }
 
@@ -248,7 +255,7 @@ if (sub === "stop") {
 // ---- comments (agent side) -----------------------------------------------
 const targetBoard = () => {
   const n = opts.board ?? activeName();
-  if (!listBoards().includes(n)) { console.error(`boardr: no board "${n}". Run: boardr boards`); process.exit(1); }
+  if (!listBoards().includes(n)) { console.error(`agentcanvas: no board "${n}". Run: agentcanvas boards`); process.exit(1); }
   return n;
 };
 const commentsPath = () => path.join(boardPath(targetBoard()), "comments.json");
@@ -286,11 +293,11 @@ if (sub === "comments") {
 if (sub === "reply") {
   const [id, ...rest] = opts.positional;
   const text = rest.join(" ").trim();
-  if (!id || !text) usage('reply needs an id and text: boardr reply ID "text" [--resolve]');
+  if (!id || !text) usage('reply needs an id and text: agentcanvas reply ID "text" [--resolve]');
   const list = readComments();
   const c = list.find((x) => x.id === id);
-  if (!c) { console.error(`boardr: no comment ${id}. Run: boardr comments --open`); process.exit(1); }
-  (c.replies ||= []).push({ author: process.env.BOARDR_AUTHOR || "agent", at: new Date().toISOString(), text });
+  if (!c) { console.error(`agentcanvas: no comment ${id}. Run: agentcanvas comments --open`); process.exit(1); }
+  (c.replies ||= []).push({ author: process.env.AGENTCANVAS_AUTHOR || "agent", at: new Date().toISOString(), text });
   if (opts.resolve) c.status = "resolved";
   writeComments(list);
   console.log(`replied to ${id}${opts.resolve ? " and resolved it" : ""}`);
@@ -298,7 +305,7 @@ if (sub === "reply") {
 }
 
 if (sub === "watch") {
-  // Print each NEW human comment or reply on the live board (follows `boardr use`). With --follow, keep going.
+  // Print each NEW human comment or reply on the live board (follows `agentcanvas use`). With --follow, keep going.
   const seenBy = new Map();
   let started = false;
   const keyOf = (c) => (c.replies ?? []).filter((r) => r.author === "human").length + ":" + c.status;
@@ -330,7 +337,7 @@ if (sub === "watch") {
     let sig = ""; try { const st = fs.statSync(commentsPath()); sig = st.mtimeMs + ":" + st.size; } catch {}
     if (sig !== last) { last = sig; check(); }
   }, 600);
-  console.error("(boardr) watching for comments…");
+  console.error("(agentcanvas) watching for comments…");
   await new Promise(() => {});
 }
 
@@ -343,7 +350,7 @@ if (sub === "boards") {
   process.exit(0);
 }
 if (sub === "new") {
-  const name = opts.positional[0] ?? usage("new needs a name: boardr new NAME [-t TEMPLATE]");
+  const name = opts.positional[0] ?? usage("new needs a name: agentcanvas new NAME [-t TEMPLATE]");
   createBoard(name, opts.template ?? "briefing");
   const deck = path.join(boardPath(name), "slides.md");
   if (opts.title) {   // set the deck title and its first heading
@@ -360,21 +367,21 @@ if (sub === "new") {
     fs.writeFileSync(path.join(boardPath(name), "comments.json"), JSON.stringify({ version: 1, comments: [c] }, null, 2) + "\n");
   }
   if (!opts.use) {
-    console.log(`created board "${name}": edit ${path.relative(process.cwd(), deck)}\nwhen it is ready: boardr use ${name}   (the live board stays "${activeName()}" until then)`);
+    console.log(`created board "${name}": edit ${path.relative(process.cwd(), deck)}\nwhen it is ready: agentcanvas use ${name}   (the live board stays "${activeName()}" until then)`);
     process.exit(0);
   }
   fs.writeFileSync(activePath, name + "\n");
 }
 if (sub === "use") {
-  const name = opts.positional[0] ?? usage("use needs a name: boardr use NAME");
-  if (!listBoards().includes(name)) { console.error(`boardr: no board "${name}". Run: boardr boards`); process.exit(1); }
+  const name = opts.positional[0] ?? usage("use needs a name: agentcanvas use NAME");
+  if (!listBoards().includes(name)) { console.error(`agentcanvas: no board "${name}". Run: agentcanvas boards`); process.exit(1); }
   fs.writeFileSync(activePath, name + "\n");
 }
 const board = activeName();
 let running = await status();
 let keepPort = null;
 if (running && (running.widgetHash !== widgetHash() || running.board !== board)) {
-  if (running.board === board) console.error("(boardr) the running board is outdated; restarting it");
+  if (running.board === board) console.error("(agentcanvas) the running board is outdated; restarting it");
   try { process.kill(-running.pid, "SIGTERM"); } catch { try { process.kill(running.pid, "SIGTERM"); } catch {} }
   fs.rmSync(infoPath, { force: true });
   keepPort = running.port;
@@ -382,7 +389,7 @@ if (running && (running.widgetHash !== widgetHash() || running.board !== board))
   running = null;
 }
 const announce = (u, reused) => sub === "use" || sub === "new" ? console.log(`live board is now "${board}": ${u}`) : printPrompt(u, reused);
-if (running) { openBrowser(running.url); announce(running.url, true); notes.forEach((n) => console.error(`(boardr) ${n}`)); process.exit(0); }
+if (running) { openBrowser(running.url); announce(running.url, true); notes.forEach((n) => console.error(`(agentcanvas) ${n}`)); process.exit(0); }
 
 let host = "127.0.0.1", spec = opts.ports;
 if (keepPort && !spec && !opts.addr) spec = String(keepPort);
@@ -395,9 +402,11 @@ const port = await pickPort(host, spec);
 
 const slidev = findSlidev();
 const live = boardPath(board);
-const env = { ...process.env, BOARDR_DIR: live, BOARDR_BIN: fileURLToPath(import.meta.url), BOARDR_PROJECT: dir };
-const slidevArgs = [slidev, "slides.md", "--port", String(port), "--bind", host, "--open", "false"];
-const urlHost = host === "0.0.0.0" ? "127.0.0.1" : host;
+const env = { ...process.env, AGENTCANVAS_DIR: live, AGENTCANVAS_BIN: fileURLToPath(import.meta.url), AGENTCANVAS_PROJECT: dir };
+// Slidev honours --bind only together with --remote; without it, it listens on "localhost" (loopback, which may
+// be ::1 only). So the default loopback case passes no --bind, and we reach it as "localhost" too.
+const slidevArgs = [slidev, "slides.md", "--port", String(port), "--open", "false", ...(host === "127.0.0.1" ? [] : ["--remote", "--bind", host])];
+const urlHost = host === "0.0.0.0" ? "127.0.0.1" : host === "127.0.0.1" ? "localhost" : host;
 const url = `http://${urlHost}:${port}`;
 
 if (opts.foreground) {
@@ -412,9 +421,9 @@ if (opts.foreground) {
   while (Date.now() < deadline && !exited && !(await probe(url))) await sleep(300);
   if (exited || !(await probe(url))) {
     const tail = fs.readFileSync(logPath, "utf8").split("\n").slice(-15).join("\n");
-    console.error(`boardr: server failed to start. See ${logPath}\n${tail}`); process.exit(1);
+    console.error(`agentcanvas: server failed to start. See ${logPath}\n${tail}`); process.exit(1);
   }
   fs.writeFileSync(infoPath, JSON.stringify({ url, host, port, pid: child.pid, widgetHash: widgetHash(), board, deck: path.join(live, "slides.md"), started: new Date().toISOString() }, null, 2));
-  openBrowser(url); announce(url, false); notes.forEach((n) => console.error(`(boardr) ${n}`));
+  openBrowser(url); announce(url, false); notes.forEach((n) => console.error(`(agentcanvas) ${n}`));
   process.exit(0);
 }

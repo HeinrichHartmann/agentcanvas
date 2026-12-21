@@ -4,7 +4,7 @@ Status: draft · Owner: Heinrich · Last updated: 2026-12-21
 
 ## One line
 
-**boardr** is a shared, live briefing surface between a human and the coding agents that own their projects. The agent curates a deck; the human reads it, annotates it, and the agent revises it.
+**agentcanvas** is a shared, live briefing surface between a human and the coding agents that own their projects. The agent curates a deck; the human reads it, annotates it, and the agent revises it.
 
 ## The problem
 
@@ -71,6 +71,6 @@ Beyond this default, the surface stays free-form: unstructured slides, diagrams,
 ## Open questions
 
 - Does Contember's `agent-canvas` already cover the annotation loop well enough to adopt or borrow from? Needs a hands-on trial in a scratch folder.
-- How does a comment reach the agent: it polls a file, or boardr pushes a prompt into the project's Herdr pane?
+- How does a comment reach the agent: it polls a file, or agentcanvas pushes a prompt into the project's Herdr pane?
 - A cross-project overview ("all 15 at a glance"): a separate view, or an index deck?
-- Deck history: should boardr keep revisions so "since last briefing" can be a real diff?
+- Deck history: should agentcanvas keep revisions so "since last briefing" can be a real diff?

@@ -1,4 +1,4 @@
-<!-- MANAGED BY BOARDR: overwritten on every `boardr` start. Do not edit. -->
+<!-- MANAGED BY AGENTCANVAS: overwritten on every `agentcanvas` start. Do not edit. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNav } from '@slidev/client'
@@ -21,21 +21,21 @@ const boards = ref<Board[]>([])
 const menu = ref(false)
 const switching = ref('')
 async function loadBoards() {
-  try { boards.value = (await (await fetch('/__boardr/boards')).json()).boards || [] } catch {}
+  try { boards.value = (await (await fetch('/__agentcanvas/boards')).json()).boards || [] } catch {}
 }
 async function switchTo(b: Board) {
   menu.value = false
   if (b.active || switching.value) return
   switching.value = b.title
   try {
-    const r = await fetch('/__boardr/boards', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: b.name }) })
+    const r = await fetch('/__agentcanvas/boards', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: b.name }) })
     if (!r.ok) throw new Error(String(r.status))
   } catch { switching.value = ''; return }
   // The server restarts on the other board (same port). Wait until it answers as that board, then reload.
   for (let i = 0; i < 90; i++) {
     await new Promise((res) => setTimeout(res, 700))
     try {
-      const j = await (await fetch('/__boardr/boards', { cache: 'no-store' })).json()
+      const j = await (await fetch('/__agentcanvas/boards', { cache: 'no-store' })).json()
       if (j.active === b.name) return location.reload()
     } catch {}
   }
@@ -48,14 +48,14 @@ const nb = ref({ title: '', template: 'briefing', brief: '' })
 async function openNew() {
   menu.value = false; creating.value = true
   nb.value = { title: '', template: 'briefing', brief: '' }
-  try { templates.value = (await (await fetch('/__boardr/templates')).json()).templates || [] } catch {}
+  try { templates.value = (await (await fetch('/__agentcanvas/templates')).json()).templates || [] } catch {}
 }
 async function createBoard() {
   const title = nb.value.title.trim()
   if (!title || switching.value) return
   let name = ''
   try {
-    const r = await fetch('/__boardr/new', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(nb.value) })
+    const r = await fetch('/__agentcanvas/new', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(nb.value) })
     if (!r.ok) throw new Error(String(r.status))
     name = (await r.json()).name
   } catch { return }
@@ -64,7 +64,7 @@ async function createBoard() {
   for (let i = 0; i < 90; i++) {
     await new Promise((res) => setTimeout(res, 700))
     try {
-      const j = await (await fetch('/__boardr/boards', { cache: 'no-store' })).json()
+      const j = await (await fetch('/__agentcanvas/boards', { cache: 'no-store' })).json()
       if (j.active === name) return location.reload()
     } catch {}
   }
@@ -195,7 +195,7 @@ function layout() {
 }
 
 async function api(method: string, path: string, body?: unknown) {
-  const res = await fetch('/__boardr/comments' + path, {
+  const res = await fetch('/__agentcanvas/comments' + path, {
     method,
     headers: body ? { 'content-type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
@@ -305,7 +305,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('resize', layout)
   const hot = (import.meta as any).hot
-  hot?.on('boardr:comments', load)
+  hot?.on('agentcanvas:comments', load)
   mo = new MutationObserver(layout)
   const attach = () => { const r = root(); if (r) mo!.observe(r, { childList: true, subtree: true, characterData: true }); else setTimeout(attach, 300) }
   attach()
@@ -361,9 +361,9 @@ watch([showResolved, comments], layout)
       </div>
     </div>
 
-    <!-- header: boardr branding; room for the board browser later -->
+    <!-- header: agentcanvas branding; room for the board browser later -->
     <header v-if="active" class="bdr-head">
-      <span class="bdr-brand">boardr</span>
+      <span class="bdr-brand">Agent Canvas</span>
       <span class="bdr-menu">
         <button class="bdr-title" @click="menu = !menu; loadBoards()">Boards <span class="dim">▾</span></button>
         <div v-if="menu" class="bdr-drop">

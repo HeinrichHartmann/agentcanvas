@@ -22,7 +22,7 @@ We read the MIT-licensed source of `agent-canvas` and its `@fabrika/annotations`
 
 Not taken: the JSX canvas compiler, revision store, secret handoff, React/Preact, Bun, the daemon.
 
-## Data model: `.boardr/comments.json`
+## Data model: `.agentcanvas/comments.json`
 
 ```json
 {
@@ -64,17 +64,17 @@ Anchor kinds:
 - A small floating button, plus a keyboard shortcut, toggles **comment mode**. In comment mode a click anywhere on a slide opens a note box anchored there; selecting text and releasing the mouse opens it for that text.
 - Comments show as colored post-it pins on the slide at their anchor, with an open/resolved state and a side panel listing the threads on the current slide.
 - The widget lives in a shadow root and is injected through Slidev's global overlay layer.
-- A small Vite plugin in `.boardr/` serves `GET/POST/PATCH /__boardr/comments`, writes `comments.json` atomically, and pushes a change event over Vite's websocket when the file changes, so agent replies appear live.
+- A small Vite plugin in `.agentcanvas/` serves `GET/POST/PATCH /__agentcanvas/comments`, writes `comments.json` atomically, and pushes a change event over Vite's websocket when the file changes, so agent replies appear live.
 
 ## Agent side (CLI, no MCP)
 
 ```
-boardr comments [--open] [--json]    print comments as Markdown (quote, context, note, thread)
-boardr reply <id> "text" [--resolve] reply in the thread, optionally resolve
-boardr watch [--follow]              print each new human comment as it arrives
+agentcanvas comments [--open] [--json]    print comments as Markdown (quote, context, note, thread)
+agentcanvas reply <id> "text" [--resolve] reply in the thread, optionally resolve
+agentcanvas watch [--follow]              print each new human comment as it arrives
 ```
 
-`BOARDR.md` tells the agent: run `boardr comments --open` when you start; for each comment change the deck, then `boardr reply <id> "what you changed" --resolve`; if unclear, reply with a question and leave it open. `watch --follow` is the optional push channel.
+`AGENTCANVAS.md` tells the agent: run `agentcanvas comments --open` when you start; for each comment change the deck, then `agentcanvas reply <id> "what you changed" --resolve`; if unclear, reply with a question and leave it open. `watch --follow` is the optional push channel.
 
 ## Open questions
 
@@ -91,8 +91,8 @@ Built and tested end to end in headless Chrome (driven over the DevTools protoco
 | Comments API (GET/POST/PATCH/DELETE), same-origin check on writes, atomic file replace, tolerant read | `widget/vite.config.ts` | works; writes without a same-origin `Origin` header get 403 |
 | Overlay: comment mode (button or Alt+C), text selection and element click anchors, pins, highlight of the anchored text, composer, thread with reply / resolve / reopen / delete, "show resolved" | `widget/global-top.vue` | works |
 | Live update when the file changes (e.g. an agent replies from a terminal) | Vite websocket event | works; browser updated without reload |
-| `boardr comments`, `boardr reply`, `boardr watch` | `bin/boardr.mjs` | works |
-| Widget files synced into `.boardr/` on every start (managed, overwritten) | `bin/boardr.mjs` | works; a `vite.config.ts` change needs a server restart (`boardr stop`, `boardr`) |
+| `agentcanvas comments`, `agentcanvas reply`, `agentcanvas watch` | `bin/agentcanvas.mjs` | works |
+| Widget files synced into `.agentcanvas/` on every start (managed, overwritten) | `bin/agentcanvas.mjs` | works; a `vite.config.ts` change needs a server restart (`agentcanvas stop`, `agentcanvas`) |
 
 Bugs found by testing, worth remembering:
 

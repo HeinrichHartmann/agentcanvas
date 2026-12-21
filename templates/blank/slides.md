@@ -6,4 +6,4 @@ colorSchema: dark
 
 # Board
 
-_Empty. See BOARDR.md._
+_Empty. See AGENTCANVAS.md._
