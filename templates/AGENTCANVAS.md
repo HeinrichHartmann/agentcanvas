@@ -77,3 +77,16 @@ How to work with them:
    re-arm on expiry), run `agentcanvas watch --follow` that way as soon as the board is up, once only. Each
    `NEW COMMENT` or `NEW REPLY` is your cue to run steps 1-3. If your harness has no such feature, run
    `agentcanvas comments --open` at the start of every turn instead.
+
+## Tasks (Beads)
+
+If the project has a [Beads](https://github.com/gastownhall/beads) database (`bd init`), the board header has a
+**Tasks** tab: the human reads and edits the same issues there (list or board, status, priority, labels,
+dependencies, comments, create, close). Use `bd` directly for your side; there is no separate task store.
+
+- `agentcanvas watch --follow` also prints every issue change as `ISSUE NEW` / `ISSUE CHANGED` / `ISSUE DELETED`,
+  with what changed and any new comment. Treat a human comment on an issue like a comment on the deck: act on
+  it, then answer with `bd comments add ID "…"`.
+- Set `BEADS_ACTOR=agent` (or `AGENTCANVAS_AUTHOR`) so your own comments are not echoed back as news. Your own
+  field changes (status, priority, ...) do show up once in the stream; recognise and ignore them.
+- Claim work with `bd update ID --claim`, finish with `bd close ID --reason "…"`. The human sees it live.

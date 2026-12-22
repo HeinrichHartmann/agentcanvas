@@ -10,6 +10,7 @@ import http from "node:http";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import * as beads from "../widget/beads.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -57,7 +58,7 @@ boards (a project can have several; one is live at a time, the human can browse 
 for agents (comments the human leaves on the board):
   agentcanvas comments [--open] [--json]      print comments as Markdown (or JSON)
   agentcanvas reply ID "text" [--resolve]     answer a comment, optionally resolve it
-  agentcanvas watch [--follow]                print each new human comment/reply as it arrives
+  agentcanvas watch [--follow]                print each new human comment/reply (and each Beads issue change) as it arrives
   (comment commands act on the live board; -b NAME picks another)
 
 options:
@@ -134,7 +135,7 @@ function findSlidev() {
 // ones (e.g. before comments existed) is outdated: its vite.config.ts is read only at startup.
 const widgetHash = () => {
   const h = crypto.createHash("sha1");
-  for (const f of ["vite.config.ts", "global-top.vue"]) h.update(fs.readFileSync(path.join(root, "widget", f)));
+  for (const f of ["vite.config.ts", "global-top.vue", "issues.vue", "beads.mjs"]) h.update(fs.readFileSync(path.join(root, "widget", f)));
   const shared = path.join(templatesDir, "_shared", "components");   // a new shared component needs a restart to be found
   try { for (const f of fs.readdirSync(shared).sort()) h.update(f + fs.readFileSync(path.join(shared, f))); } catch {}
   return h.digest("hex").slice(0, 12);
@@ -160,7 +161,7 @@ function copyDir(src, dst) {
   }
 }
 
-const WIDGET = ["vite.config.ts", "global-top.vue"];
+const WIDGET = ["vite.config.ts", "global-top.vue", "issues.vue", "beads.mjs"];
 const installManaged = (name) => {
   for (const f of WIDGET) fs.copyFileSync(path.join(root, "widget", f), path.join(boardPath(name), f));
   // Shared components (Chip, FeatureCard, ...) are managed like the widget: refreshed on every run so fixes reach old boards.
@@ -355,7 +356,47 @@ if (sub === "watch") {
     let sig = ""; try { const st = fs.statSync(commentsPath()); sig = st.mtimeMs + ":" + st.size; } catch {}
     if (sig !== last) { last = sig; check(); }
   }, 600);
-  console.error("(agentcanvas) watching for comments…");
+  // Issues (Beads): the human edits them in the board UI, in beads-ui or with `bd`. Detect a change cheaply, then diff.
+  const me = process.env.AGENTCANVAS_AUTHOR || "agent";
+  let snap = null, lastSig = beads.signature(opts.dir), busy = false, dirty = false;
+  const fmt = (i) => `${i.id} · P${i.priority} ${i.issue_type} · ${i.status}${(i.labels ?? []).length ? ` · [${i.labels.join(", ")}]` : ""}${i.assignee ? ` · @${i.assignee}` : ""}`;
+  const checkIssues = async () => {
+    if (busy) { dirty = true; return; }
+    busy = true; dirty = false;
+    try {
+      const next = await beads.list(opts.dir);
+      if (snap) {
+        for (const ev of beads.diff(snap, next)) {
+          const i = ev.issue;
+          const out = [`## ISSUE ${ev.kind === "new" ? "NEW" : ev.kind === "gone" ? "DELETED" : "CHANGED"} · ${fmt(i)}`, i.title];
+          if (ev.kind === "changed") out.push(`changed: ${ev.what.join("; ")}`);
+          let skip = false;
+          if (ev.kind === "changed" && ev.newComments) {
+            const full = await beads.show(opts.dir, i.id).catch(() => null);
+            const fresh = (full?.comments ?? []).slice(-ev.newComments);
+            for (const c of fresh) out.push(`comment by ${c.author}: ${c.text}`);
+            skip = fresh.length > 0 && fresh.every((c) => c.author === me) && ev.what.length === 1;   // our own comment echoing back
+          } else if (ev.kind === "new" || ev.kind === "changed") {
+            const d = (i.description || "").trim();
+            if (d) out.push(d.length > 400 ? d.slice(0, 400) + "…" : d);
+          }
+          if (skip) continue;
+          out.push(`(details: bd show ${i.id}; answer with: bd comments add ${i.id} "…")`);
+          console.log(out.join("\n") + "\n");
+          if (!opts.follow) process.exit(0);
+        }
+      }
+      snap = next;
+    } catch { /* no bd or no database yet: stay quiet, comments still work */ }
+    busy = false;
+    if (dirty) checkIssues();
+  };
+  await checkIssues();
+  setInterval(() => {
+    const sig = beads.signature(opts.dir);
+    if (sig !== lastSig) { lastSig = sig; checkIssues(); }
+  }, 1000);
+  console.error("(agentcanvas) watching for comments and issues…");
   await new Promise(() => {});
 }
 

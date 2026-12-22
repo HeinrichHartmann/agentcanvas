@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNav } from '@slidev/client'
+import Issues from './issues.vue'
 
 type Reply = { author: string; at: string; text: string }
 type Anchor = { kind: 'text' | 'block' | 'point'; quote: string; before: string; after: string; tag: string; pos: { x: number; y: number } }
@@ -70,6 +71,9 @@ async function createBoard() {
   }
   switching.value = ''
 }
+
+const tasksOpen = ref(false)
+const taskCount = ref(0)
 
 const comments = ref<Comment[]>([])
 const mode = ref(false)   // plain clicks never comment; Shift-click does. The toolbar toggle makes every click comment.
@@ -379,8 +383,11 @@ watch([showResolved, comments], layout)
       <span class="bdr-cur">{{ boardTitle }}</span>
       <button class="bdr-btn" @click="openNew">＋ New board</button>
       <span class="grow" />
+      <button class="bdr-btn" :class="{ primary: tasksOpen }" title="Tasks (Beads): read and edit the project's issues; the agent is told about every change" @click="tasksOpen = !tasksOpen; draft = null; openId = null">☑ Tasks<span v-if="taskCount" class="bdr-count">{{ taskCount }}</span></button>
       <span class="dim">{{ currentSlideNo }} / {{ total }}</span>
     </header>
+
+    <Issues v-model:open="tasksOpen" @count="taskCount = $event" />
 
     <div v-if="creating" class="bdr-modal" @keydown.stop @mouseup.stop>
       <div class="bdr-card bdr-new">
@@ -398,7 +405,7 @@ watch([showResolved, comments], layout)
     <div v-if="switching" class="bdr-switching">Switching to “{{ switching }}”…</div>
 
     <!-- toolbar -->
-    <div class="bdr-bar">
+    <div v-if="!tasksOpen" class="bdr-bar">
       <button class="bdr-btn" :class="{ primary: mode }" title="Shift-click anywhere on a slide to comment (select text first to quote it). This button, or Alt+C, makes every click comment instead." @click="mode = !mode; draft = null">
         💬 {{ mode ? 'Every click comments' : 'Shift-click to comment' }}<span v-if="openCount" class="bdr-count">{{ openCount }}</span>
       </button>

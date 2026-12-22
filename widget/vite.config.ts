@@ -5,11 +5,13 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import * as beads from './beads.mjs'
 
 const dir = process.env.AGENTCANVAS_DIR || process.cwd()
 const file = path.join(dir, 'comments.json')
 const boardsDir = path.dirname(dir) // .agentcanvas/boards; this server serves boardsDir/<active>
 const active = path.basename(dir)
+const project = process.env.AGENTCANVAS_PROJECT || path.resolve(dir, '..', '..', '..')
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 
 function listBoards() {
@@ -86,6 +88,35 @@ export default {
       }
       server.watcher.on('change', notify)
       server.watcher.on('add', notify)
+
+      // ---- issues (Beads): read-write view of the project's `bd` database ----
+      // The database is not a plain file, so changes are detected by a cheap signature of .beads/ and pushed over the websocket.
+      let sig = beads.signature(project)
+      const timer = setInterval(() => {
+        const now = beads.signature(project)
+        if (now !== sig) { sig = now; server.ws.send({ type: 'custom', event: 'agentcanvas:issues', data: {} }) }
+      }, 1200)
+      timer.unref?.()
+      server.httpServer?.on('close', () => clearInterval(timer))
+
+      server.middlewares.use('/__agentcanvas/issues', async (req: IncomingMessage, res: ServerResponse) => {
+        try {
+          const rest = (req.url || '/').replace(/^\//, '').split('?')[0]
+          if (req.method === 'GET') {
+            const st = await beads.status(project)
+            if (st.state !== 'ok') return send(res, 200, { ...st, issues: [] })
+            if (rest) return send(res, 200, await beads.show(project, decodeURIComponent(rest)))
+            return send(res, 200, { ...st, issues: await beads.list(project) })
+          }
+          if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' })
+          if (!sameOrigin(req)) return send(res, 403, { error: 'forbidden origin' })
+          const b = await body(req)
+          const out = await beads.change(project, rest, b, 'human')
+          send(res, 200, { ok: true, result: out })
+        } catch (e: any) {
+          send(res, 400, { error: String(e?.message || e) })
+        }
+      })
 
       server.middlewares.use('/__agentcanvas/boards', async (req: IncomingMessage, res: ServerResponse) => {
         try {
