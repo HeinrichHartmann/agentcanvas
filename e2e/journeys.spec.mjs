@@ -133,8 +133,7 @@ test('4. Plan work together with the agent', async () => {
   await waitFor(() => watchOut.includes('split this into two tasks'))
   await shot('The agent noticed', 'The comment shows in the thread. The watch stream delivered it to the agent as ISSUE CHANGED with the comment text.')
 
-  await page.locator('.bdi:not(.wiki) .bdi-drawer button', { hasText: '← Back' }).click()
-  // The agent works through bd; the UI follows live.
+  // The agent works through bd; the UI follows live (the issue stays open beside the board).
   const id = JSON.parse(execFileSync('bd', ['list', '--json'], { cwd: project, encoding: 'utf8' }))[0].id
   bd('create', 'Checkout: line item grouping', '-p', '1', '-l', 'checkout')
   bd('create', 'Checkout: delivery date banner', '-p', '2', '-l', 'checkout')
@@ -168,7 +167,6 @@ test('4b. A ticket named on a slide opens in the sidebar', async () => {
 
 test('5. Re-prioritise, link and finish', async () => {
   J('5 Re-prioritise and finish')
-  await page.locator('.bdi:not(.wiki) .bdi-drawer button', { hasText: '← Back' }).click()   // 4b left the Redesign ticket open
   await page.locator('.bdi:not(.wiki) .bdi-card', { hasText: 'delivery date banner' }).click()
   const drawer = page.locator('.bdi:not(.wiki) .bdi-drawer')
   await expect(drawer.locator('.bdi-title')).toHaveValue(/delivery date banner/)
@@ -182,7 +180,7 @@ test('5. Re-prioritise, link and finish', async () => {
   await expect(drawer.locator('.bdi-dep')).toHaveCount(1)
   await shot('Priority, label and dependency', 'The human raised the priority to P0, added a label, and made it depend on the grouping issue.')
   await waitFor(() => /priority P2 → P0/.test(watchOut))
-  await drawer.getByRole('button', { name: '← Back' }).click()
+  await drawer.getByRole('button', { name: '✕' }).click()
   await shot('Sidebar after the edit', 'The sidebar re-sorts by priority. The agent was told about the priority change too.')
 
   await page.locator('.bdi:not(.wiki) .bdi-card', { hasText: 'delivery date banner' }).click()

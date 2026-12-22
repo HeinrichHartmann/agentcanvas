@@ -127,7 +127,7 @@ const short = (id: string) => id.split('-').slice(-1)[0]
 
 // The deck makes room for the sidebar (global-top sets the padding); comment pins are re-placed once the layout settled.
 function applyLayout() {
-  emit('layout', props.open && mode.value === 'side' ? 380 : 0)
+  emit('layout', props.open && mode.value === 'side' ? 380 + (detail.value || composing.value ? 440 : 0) : 0)
   setTimeout(() => window.dispatchEvent(new Event('resize')), 60)
 }
 // Drag the title to the other half of the screen to move the panel there.
@@ -142,7 +142,7 @@ function startDrag(ev: PointerEvent) {
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
   ev.preventDefault()
 }
-watch([() => props.open, mode], applyLayout)
+watch([() => props.open, mode, () => !!detail.value, composing], applyLayout)
 onMounted(applyLayout)
 
 // ---- Linking: tickets named on a slide open in the sidebar. ----
@@ -225,7 +225,7 @@ watch(() => props.open, (o) => { if (o) load() })
 
     <div v-else class="bdi-main">
       <!-- kanban: stacked sections in the sidebar, columns when expanded -->
-      <div v-show="mode === 'full' || !(composing || detail)" class="bdi-board">
+      <div class="bdi-board">
         <div v-for="c in columns" :key="c.key" class="bdi-col" :class="{ folded: mode === 'side' && fold[c.key] }">
           <div class="bdi-colh" @click="mode === 'side' && (fold[c.key] = !fold[c.key])">
             <span v-if="mode === 'side'" class="dim">{{ fold[c.key] ? '▸' : '▾' }}</span> {{ c.name }} <i>{{ c.total }}</i>
@@ -242,7 +242,7 @@ watch(() => props.open, (o) => { if (o) load() })
 
       <!-- drawer: new issue -->
       <aside v-if="composing" class="bdi-drawer">
-        <div class="bdi-dh"><button v-if="mode === 'side'" class="bdr-btn" @click="composing = false">← Back</button><b>New issue</b><span class="grow" /><button v-if="mode === 'full'" class="bdr-btn" @click="composing = false">Cancel</button></div>
+        <div class="bdi-dh"><b>New issue</b><span class="grow" /><button class="bdr-btn" title="Close" @click="composing = false">✕</button></div>
         <label>Title<input v-model="nw.title" placeholder="What needs doing?" @keydown.enter.prevent="create" /></label>
         <label>Description<textarea v-model="nw.description" rows="6" placeholder="Context, what done looks like…" /></label>
         <div class="bdi-two">
@@ -254,11 +254,11 @@ watch(() => props.open, (o) => { if (o) load() })
 
       <!-- drawer: issue -->
       <aside v-else-if="detail" ref="drawerEl" class="bdi-drawer">
-        <div class="bdi-dh"><button v-if="mode === 'side'" class="bdr-btn" @click="closeDrawer">← Back</button><span class="dim">{{ detail.id }}</span><span class="grow" />
+        <div class="bdi-dh"><span class="dim">{{ detail.id }}</span><span class="grow" />
           <button class="bdr-btn" title="Jump to the comment box" @click="jumpToComment">💬 Comment</button>
           <button v-if="detail.status !== 'closed'" class="bdr-btn" @click="closeIssue(detail)">Close issue</button>
           <button v-else class="bdr-btn" @click="act('reopen', { id: detail.id })">Reopen</button>
-          <button v-if="mode === 'full'" class="bdr-btn" @click="closeDrawer">✕</button></div>
+          <button class="bdr-btn" title="Close (Esc)" @click="closeDrawer">✕</button></div>
         <input class="bdi-title" :value="detail.title" @change="field(detail, 'title', ($event.target as HTMLInputElement).value)" />
         <label>Description<textarea :value="detail.description" rows="5" placeholder="Add a description…" @change="field(detail, 'description', ($event.target as HTMLTextAreaElement).value)" /></label>
         <label>Notes<textarea :value="detail.notes" rows="3" placeholder="Working notes" @change="field(detail, 'notes', ($event.target as HTMLTextAreaElement).value)" /></label>
@@ -312,7 +312,9 @@ watch(() => props.open, (o) => { if (o) load() })
 .bdi-search { width: 130px; flex: 1; max-width: 220px; }
 .bdi.side .bdi-main { flex-direction: column; }
 .bdi.side .bdi-board { display: flex; flex-direction: column; grid-template-columns: none; overflow: auto; padding: 8px; gap: 8px; flex: 1; }
-.bdi.side .bdi-drawer { width: auto; flex: 1; border-left: 0; }
+.bdi.side .bdi-drawer { position: absolute; top: 0; bottom: 0; width: 440px; background: #14161a; box-shadow: 0 0 24px #0008; }   /* cascades out from the board towards the deck */
+.bdi.side.left .bdi-drawer { left: 100%; border-left: 1px solid #ffffff1f; border-right: 1px solid #ffffff1f; }
+.bdi.side.right .bdi-drawer { right: 100%; border-right: 1px solid #ffffff1f; border-left: 1px solid #ffffff1f; }
 .bdi.side .bdi-col { flex: none; overflow: visible; }
 .bdi.side .bdi-colh { cursor: pointer; }
 .bdi-col.folded { padding-bottom: 2px; }
@@ -345,7 +347,7 @@ code.bdr-ticket:hover, a.bdr-ticket:hover { background: #ff7a6a33; }
 .bdi-drawer label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #999; }
 .bdi-drawer textarea { width: 100%; resize: vertical; }
 .bdi-dh .bdr-btn { white-space: nowrap; padding: 3px 7px; }
-.bdi-dh { display: flex; align-items: center; gap: 8px; }
+.bdi-dh { position: sticky; top: -12px; z-index: 2; background: #14161a; padding: 10px 0 6px; margin-top: -12px; display: flex; align-items: center; gap: 8px; }
 .bdi-title { font-size: 17px !important; font-weight: 700; background: none !important; border-color: transparent !important; padding: 4px 0 !important; }
 .bdi-title:hover, .bdi-title:focus { border-color: #ffffff2a !important; padding: 4px 8px !important; }
 .bdi-props, .bdi-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
