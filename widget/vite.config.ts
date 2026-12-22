@@ -6,6 +6,7 @@ import crypto from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import * as beads from './beads.mjs'
+import * as wiki from './wiki.mjs'
 
 const dir = process.env.AGENTCANVAS_DIR || process.cwd()
 const file = path.join(dir, 'comments.json')
@@ -117,6 +118,39 @@ export default {
           send(res, 200, { ok: true, result: out })
         } catch (e: any) {
           send(res, 400, { error: String(e?.message || e) })
+        }
+      })
+
+      // ---- wiki: ./wiki (or $AGENTCANVAS_WIKI), Markdown + YAML frontmatter + [[wikilinks]], read from the files ----
+      const wdir = wiki.wikiDir(project)
+      let wsig = wiki.signature(wdir)
+      const wtimer = setInterval(() => {
+        const now = wiki.signature(wdir)
+        if (now !== wsig) { wsig = now; server.ws.send({ type: 'custom', event: 'agentcanvas:wiki', data: {} }) }
+      }, 1500)
+      wtimer.unref?.()
+      server.httpServer?.on('close', () => clearInterval(wtimer))
+
+      server.middlewares.use('/__agentcanvas/wiki-file', (req: IncomingMessage, res: ServerResponse) => {
+        try {
+          const p = new URL(req.url || '/', 'http://x').searchParams.get('p') || ''
+          const f = wiki.file(wdir, p)
+          res.setHeader('content-type', f.type)
+          res.setHeader('cache-control', 'no-store')
+          fs.createReadStream(f.abs).pipe(res)
+        } catch { send(res, 404, { error: 'not found' }) }
+      })
+
+      server.middlewares.use('/__agentcanvas/wiki', (req: IncomingMessage, res: ServerResponse) => {
+        try {
+          if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' })
+          if (!fs.existsSync(wdir)) return send(res, 200, { exists: false, dir: path.relative(project, wdir) || wdir, pages: [] })
+          const u = new URL(req.url || '/', 'http://x')
+          const target = decodeURIComponent(u.pathname.replace(/^\//, ''))
+          if (target) return send(res, 200, wiki.page(wdir, target))
+          send(res, 200, { exists: true, dir: path.relative(project, wdir) || wdir, pages: wiki.list(wdir, u.searchParams.get('q') || '') })
+        } catch (e: any) {
+          send(res, 404, { error: String(e?.message || e) })
         }
       })
 

@@ -113,3 +113,25 @@ Beads guards dependencies: the UI shows the reason and offers "Close anyway".
 The Closed column of the expanded board shows what is done.
 
 ![Closed issues](5-re-prioritise-and-finish/04-closed-issues.png)
+
+## 7. 6 Wiki as sources
+
+### 7.1 Wiki links on a slide
+Links of the form [text](wiki:page) (and inline-code [[page]]) are underlined: they are pages in the project wiki folder.
+
+![Wiki links on a slide](6-wiki-as-sources/01-wiki-links-on-a-slide.png)
+
+### 7.2 Click opens the page beside the slide
+The wiki page is rendered next to the slide: type, tags, body, sources, related pages, and which pages link here.
+
+![Click opens the page beside the slide](6-wiki-as-sources/02-click-opens-the-page-beside-the-slide.png)
+
+### 7.3 Follow a [[wikilink]]
+[[links]] inside pages navigate within the sidebar; Back returns.
+
+![Follow a [[wikilink]]](6-wiki-as-sources/03-follow-a-wikilink.png)
+
+### 7.4 Browse and search the wiki
+The page index, grouped by type; the search box filters titles, tags and text.
+
+![Browse and search the wiki](6-wiki-as-sources/04-browse-and-search-the-wiki.png)

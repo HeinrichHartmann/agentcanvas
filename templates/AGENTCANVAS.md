@@ -103,3 +103,32 @@ closed), and the id stays highlighted on the slide.
 - A markdown link with the `bd:` scheme: `[the goodbye email](bd:88m)`.
 - Only known issues are linked; an id that does not exist stays plain text. Shift-click still comments.
 - Do not invent ids: create the issue with `bd create` first, then write its id on the slide.
+
+## Wiki
+
+The project's factual knowledge lives in a wiki folder: `./wiki` (or the path in `$AGENTCANVAS_WIKI`), plain
+Markdown pages with a YAML header, in the "LLM wiki" layout. The board header has a **Wiki** button that renders
+the folder in a sidebar on the right: pages grouped by `type`, search, links, backlinks. There is no database;
+the files are the wiki, so edit them like any other file.
+
+```
+---
+type: concept            # entity | concept | source | query | comparison | synthesis ... (any word groups pages)
+title: Checkout summary
+tags: [checkout, ux]
+related: [delivery-promise]
+sources: ["interviews/2026-q3.md"]
+updated: 2026-12-01
+---
+# Checkout summary
+Body in Markdown. Link pages with [[delivery-promise]] or [[delivery-promise|the delivery promise]].
+```
+
+- Page names are file names without `.md` (`wiki/concepts/checkout-summary.md` is `checkout-summary`). For two files with
+  the same name use the path without `.md` (`concepts/checkout-summary`).
+- **Cite a page on a slide** with `[Checkout summary](wiki:checkout-summary)` or inline code `` `[[checkout-summary]]` ``.
+  A click opens the page beside the slide; a missing page is shown with a dashed underline. Use this for the sources
+  behind claims on a slide.
+- Keep claims traceable: put where a fact came from in `sources:`. Prefer short pages with links over repeating facts.
+- `agentcanvas watch --follow` prints `WIKI NEW` / `WIKI CHANGED` / `WIKI DELETED` with the page when the human edits or
+  adds one. Pages that your own edits changed echo back once; ignore those.

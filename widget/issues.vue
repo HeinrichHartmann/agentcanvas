@@ -127,7 +127,7 @@ const short = (id: string) => id.split('-').slice(-1)[0]
 
 // The deck makes room for the sidebar; comment pins are re-placed once the layout settled.
 function applyLayout() {
-  document.documentElement.classList.toggle('bdr-side', props.open && mode.value === 'side')
+  document.documentElement.classList.toggle('bdr-side-tasks', props.open && mode.value === 'side')
   setTimeout(() => window.dispatchEvent(new Event('resize')), 60)
 }
 watch([() => props.open, mode], applyLayout)
@@ -185,7 +185,7 @@ onMounted(() => {
   // Safety net: a push can be missed (e.g. a read colliding with a write); while the panel is open, refresh every few seconds.
   poll = setInterval(() => { if (props.open) load() }, 4000)
 })
-onBeforeUnmount(() => { document.removeEventListener('click', onTicketClick, true); deco?.disconnect(); document.documentElement.classList.remove('bdr-side'); window.removeEventListener('keydown', onKey); if (poll) clearInterval(poll) })
+onBeforeUnmount(() => { document.removeEventListener('click', onTicketClick, true); deco?.disconnect(); document.documentElement.classList.remove('bdr-side-tasks'); window.removeEventListener('keydown', onKey); if (poll) clearInterval(poll) })
 watch(() => props.open, (o) => { if (o) load() })
 </script>
 
@@ -284,8 +284,8 @@ watch(() => props.open, (o) => { if (o) load() })
 <style>
 .bdi { position: fixed; top: 36px; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; background: #101216; color: #eee; pointer-events: auto; font-size: 13px; line-height: 1.4; }
 .bdi, .bdi * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; letter-spacing: normal; text-transform: none; }
-.bdi.side { right: auto; width: 380px; border-right: 1px solid #ffffff1f; z-index: 3; }
-html.bdr-side #app { padding-left: 380px !important; }
+.bdi.side { left: auto; right: 0; width: 380px; border-left: 1px solid #ffffff1f; z-index: 3; }
+html.bdr-side-tasks #app { padding-right: 380px !important; }
 .bdi i { font-style: normal; color: #888; margin-left: 4px; }
 .bdi-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #ffffff1a; background: #14161a; }
 .bdi-seg { display: inline-flex; border: 1px solid #ffffff2a; border-radius: 7px; overflow: hidden; }

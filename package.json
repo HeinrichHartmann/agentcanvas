@@ -10,7 +10,9 @@
   "type": "module",
   "dependencies": {
     "@slidev/cli": "53.5.2",
-    "@slidev/theme-default": "0.25.0"
+    "@slidev/theme-default": "0.25.0",
+    "markdown-it": "^15.2.0",
+    "gray-matter": "^4.0.3"
   },
   "bin": {
     "agentcanvas": "bin/agentcanvas.mjs"

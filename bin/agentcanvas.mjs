@@ -11,6 +11,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import * as beads from "../widget/beads.mjs";
+import * as wiki from "../widget/wiki.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -136,7 +137,7 @@ function findSlidev() {
 // ones (e.g. before comments existed) is outdated: its vite.config.ts is read only at startup.
 const widgetHash = () => {
   const h = crypto.createHash("sha1");
-  for (const f of ["vite.config.ts", "global-top.vue", "issues.vue", "beads.mjs"]) h.update(fs.readFileSync(path.join(root, "widget", f)));
+  for (const f of ["vite.config.ts", "global-top.vue", "issues.vue", "wiki.vue", "beads.mjs", "wiki.mjs"]) h.update(fs.readFileSync(path.join(root, "widget", f)));
   const shared = path.join(templatesDir, "_shared", "components");   // a new shared component needs a restart to be found
   try { for (const f of fs.readdirSync(shared).sort()) h.update(f + fs.readFileSync(path.join(shared, f))); } catch {}
   return h.digest("hex").slice(0, 12);
@@ -162,7 +163,7 @@ function copyDir(src, dst) {
   }
 }
 
-const WIDGET = ["vite.config.ts", "global-top.vue", "issues.vue", "beads.mjs"];
+const WIDGET = ["vite.config.ts", "global-top.vue", "issues.vue", "wiki.vue", "beads.mjs", "wiki.mjs"];
 const installManaged = (name) => {
   for (const f of WIDGET) fs.copyFileSync(path.join(root, "widget", f), path.join(boardPath(name), f));
   // Shared components (Chip, FeatureCard, ...) are managed like the widget: refreshed on every run so fixes reach old boards.
@@ -235,8 +236,9 @@ For a bigger new piece of work, build a fresh board:
 \`agentcanvas new NAME\`, edit its slides.md, then \`agentcanvas use NAME\` when it is ready; the old board stays browsable.
 
 Tasks: if the project uses Beads (\`bd\`), the board has a Tasks sidebar the human edits too, and
-tickets named on slides link to it. For anything beyond this prompt (tasks, linking, comments, boards,
-components) run \`agentcanvas man\`, or \`agentcanvas man tasks\`.
+tickets named on slides link to it. If the project has a ./wiki folder, the Wiki button renders it and
+slides cite pages with [text](wiki:page). For anything beyond this prompt (tasks, wiki, linking, comments,
+boards, components) run \`agentcanvas man\`, or \`agentcanvas man tasks\`.
 
 Comments: the human annotates the board in the browser. Nothing notifies you unless you
 arrange it. If your harness can run a background process that wakes you on each output
@@ -416,11 +418,27 @@ if (sub === "watch") {
     if (dirty) checkIssues();
   };
   await checkIssues();
+  // Wiki pages: the human edits them in the board (or an editor); say which page changed.
+  const wdir = wiki.wikiDir(opts.dir);
+  let wsnap = wiki.snapshot(wdir), wsig = wiki.signature(wdir);
+  const checkWiki = () => {
+    const next = wiki.snapshot(wdir);
+    for (const [rel, mt] of next) {
+      const prev = wsnap.get(rel);
+      if (prev === mt) continue;
+      console.log(`## WIKI ${prev === undefined ? "NEW" : "CHANGED"} · ${rel}\n${wiki.titleOf(wdir, rel)}\n(read it: ${path.relative(opts.dir, path.join(wdir, rel))})\n`);
+      if (!opts.follow) process.exit(0);
+    }
+    for (const rel of wsnap.keys()) if (!next.has(rel)) { console.log(`## WIKI DELETED · ${rel}\n`); if (!opts.follow) process.exit(0); }
+    wsnap = next;
+  };
   setInterval(() => {
     const sig = beads.signature(opts.dir);
     if (sig !== lastSig) { lastSig = sig; checkIssues(); }
+    const ws = wiki.signature(wdir);
+    if (ws !== wsig) { wsig = ws; checkWiki(); }
   }, 1000);
-  console.error("(agentcanvas) watching for comments and issues…");
+  console.error("(agentcanvas) watching for comments, issues and wiki pages…");
   await new Promise(() => {});
 }
 

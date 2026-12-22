@@ -9,6 +9,7 @@
 - **Slides as the canvas.** A Slidev deck per board, edited by the agent, live in the browser. Several boards per project.
 - **Comments.** Shift-click any text or spot and leave a post-it. The agent answers in the thread (`agentcanvas comments --open`, `agentcanvas reply`, `agentcanvas watch --follow`).
 - **Tasks (Beads).** A Kanban sidebar next to the deck for the project's [Beads](https://github.com/gastownhall/beads) issues: read-write, with comments, dependencies and priorities. Ticket ids named on a slide link to the sidebar. `watch --follow` tells the agent about ticket changes too.
+- **Wiki.** A `./wiki` folder of Markdown pages (YAML frontmatter, `[[wikilinks]]`, the LLM-wiki layout) rendered beside the deck. Slides cite pages as sources with `[text](wiki:page)`; a click opens the page next to the slide.
 - **Manual for agents.** `agentcanvas man` prints further instructions by topic (`man tasks`, `man comments`, ...).
 
 ## Quick start
