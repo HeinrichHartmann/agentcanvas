@@ -380,10 +380,10 @@ watch([showResolved, comments], layout)
           </button>
         </div>
       </span>
+      <button class="bdr-btn bdr-tasks" :class="{ primary: tasksOpen }" title="Tasks (Beads): read and edit the project's issues; the agent is told about every change" @click="tasksOpen = !tasksOpen; draft = null; openId = null">☑ Tasks<span v-if="taskCount" class="bdr-count">{{ taskCount }}</span></button>
       <span class="bdr-cur">{{ boardTitle }}</span>
       <button class="bdr-btn" @click="openNew">＋ New board</button>
       <span class="grow" />
-      <button class="bdr-btn" :class="{ primary: tasksOpen }" title="Tasks (Beads): read and edit the project's issues; the agent is told about every change" @click="tasksOpen = !tasksOpen; draft = null; openId = null">☑ Tasks<span v-if="taskCount" class="bdr-count">{{ taskCount }}</span></button>
       <span class="dim">{{ currentSlideNo }} / {{ total }}</span>
     </header>
 
