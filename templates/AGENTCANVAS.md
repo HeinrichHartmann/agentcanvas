@@ -81,8 +81,10 @@ How to work with them:
 ## Tasks (Beads)
 
 If the project has a [Beads](https://github.com/gastownhall/beads) database (`bd init`), the board header has a
-**Tasks** tab: the human reads and edits the same issues there (list or board, status, priority, labels,
-dependencies, comments, create, close). Use `bd` directly for your side; there is no separate task store.
+**Tasks** button: a Kanban sidebar (Blocked / Ready / In progress / Closed) next to the deck, which the human
+can expand to a full-page board. They read and edit the same issues there: status, priority, labels,
+dependencies, description, notes, acceptance criteria, comments, create, close. Use `bd` directly for your
+side; there is no separate task store.
 
 - `agentcanvas watch --follow` also prints every issue change as `ISSUE NEW` / `ISSUE CHANGED` / `ISSUE DELETED`,
   with what changed and any new comment. Treat a human comment on an issue like a comment on the deck: act on
@@ -90,3 +92,14 @@ dependencies, comments, create, close). Use `bd` directly for your side; there i
 - Set `BEADS_ACTOR=agent` (or `AGENTCANVAS_AUTHOR`) so your own comments are not echoed back as news. Your own
   field changes (status, priority, ...) do show up once in the stream; recognise and ignore them.
 - Claim work with `bd update ID --claim`, finish with `bd close ID --reason "…"`. The human sees it live.
+
+### Linking slides to tickets
+
+Name a ticket on a slide and it becomes a link: a click opens that ticket in the Tasks sidebar (even if it was
+closed), and the id stays highlighted on the slide.
+
+- Inline code that is exactly an issue id: `` `TakeHome-88m` `` or just the short part `` `88m` ``. Short ids must be unique
+  in the project, so ordinary words never turn into links. Typical use is a "Ticket" column in a table.
+- A markdown link with the `bd:` scheme: `[the goodbye email](bd:88m)`.
+- Only known issues are linked; an id that does not exist stays plain text. Shift-click still comments.
+- Do not invent ids: create the issue with `bd create` first, then write its id on the slide.

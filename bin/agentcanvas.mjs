@@ -16,13 +16,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // ---- args ----------------------------------------------------------------
 const argv = process.argv.slice(2);
-const sub = ["stop", "status", "templates", "comments", "reply", "watch", "boards", "new", "use"].includes(argv[0]) ? argv.shift() : "start";
+const sub = ["stop", "status", "templates", "comments", "reply", "watch", "boards", "new", "use", "man"].includes(argv[0]) ? argv.shift() : "start";
 const opts = { template: null, ports: process.env.AGENTCANVAS_PORTS ?? null, addr: null, open: true, foreground: false, dir: process.cwd(),
   onlyOpen: false, json: false, resolve: false, follow: false, board: null, title: null, brief: null, use: false, positional: [] };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   const val = () => argv[++i] ?? usage(`missing value for ${a}`);
-  if (["reply", "new", "use"].includes(sub) && !a.startsWith("-")) opts.positional.push(a);
+  if (["reply", "new", "use", "man"].includes(sub) && !a.startsWith("-")) opts.positional.push(a);
   else if (a === "-b" || a === "--board") opts.board = val();
   else if (a === "--title") opts.title = val();
   else if (a === "--brief") opts.brief = val();
@@ -47,6 +47,7 @@ function usage(err) {
   agentcanvas [options]            start (or reuse) the board for this directory
   agentcanvas stop                 stop this directory's board
   agentcanvas status               print URL and pid
+  agentcanvas man [TOPIC]         print the agent manual (topics: comments, tasks, boards, ...; "man all" prints everything)
   agentcanvas templates            list templates (project .agentcanvas/templates, then ~/.config/agentcanvas/templates, then built-in)
 
 boards (a project can have several; one is live at a time, the human can browse all):
@@ -233,6 +234,10 @@ current deck, then update it deliberately.${fs.existsSync(path.join(boardPath(ac
 For a bigger new piece of work, build a fresh board:
 \`agentcanvas new NAME\`, edit its slides.md, then \`agentcanvas use NAME\` when it is ready; the old board stays browsable.
 
+Tasks: if the project uses Beads (\`bd\`), the board has a Tasks sidebar the human edits too, and
+tickets named on slides link to it. For anything beyond this prompt (tasks, linking, comments, boards,
+components) run \`agentcanvas man\`, or \`agentcanvas man tasks\`.
+
 Comments: the human annotates the board in the browser. Nothing notifies you unless you
 arrange it. If your harness can run a background process that wakes you on each output
 line (Claude Code: the Monitor tool), start this now, long-lived, and do not start it twice:
@@ -252,6 +257,25 @@ async function status() {
   if (info && alive(info.pid) && await probe(info.url)) return info;
   if (info) fs.rmSync(infoPath, { force: true });   // stale
   return null;
+}
+
+if (sub === "man") {
+  // The manual is the packaged AGENTCANVAS.md, split into topics by its "## " headings.
+  const text = fs.readFileSync(path.join(templatesDir, "AGENTCANVAS.md"), "utf8");
+  const parts = text.split(/^(?=## )/m);
+  const head = parts.shift();
+  const slug = (s) => s.replace(/^##\s*/, "").split(/[\s(]/)[0].toLowerCase();
+  const topics = new Map(parts.map((p) => [slug(p.split("\n")[0]), p]));
+  const want = (opts.positional[0] ?? "").toLowerCase();
+  if (!want) {
+    console.log("agentcanvas manual. Run `agentcanvas man TOPIC` (or `man all`):\n");
+    for (const [k, v] of topics) console.log(`  ${k.padEnd(12)} ${v.split("\n")[0].replace(/^##\s*/, "")}`);
+    process.exit(0);
+  }
+  if (want === "all") console.log(text);
+  else if (topics.has(want)) console.log(topics.get(want).trimEnd());
+  else { console.error(`agentcanvas: no manual topic "${want}". Run: agentcanvas man`); process.exit(1); }
+  process.exit(0);
 }
 
 if (sub === "templates") { for (const n of listTemplates()) console.log(`${n.padEnd(22)} ${resolveTemplate(n).source}`); process.exit(0); }
