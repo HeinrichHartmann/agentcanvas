@@ -20,8 +20,8 @@ const state = ref('loading')   // loading | ok | no-bd | no-db
 const hint = ref('')
 const issues = ref<Issue[]>([])
 const err = ref('')
-const view = ref<'list' | 'board'>('list')
-const filter = ref<'active' | 'ready' | 'closed' | 'all'>('active')
+const mode = ref<'side' | 'full'>('side')   // side: compact kanban next to the deck; full: four columns across the page
+const fold = ref<Record<string, boolean>>({ closed: true })
 const q = ref('')
 const sel = ref<string | null>(null)
 const detail = ref<Issue | null>(null)
@@ -50,10 +50,13 @@ async function load() {
     state.value = j.state; hint.value = j.hint || ''; issues.value = j.issues || []
     emit('count', issues.value.filter((i) => i.status !== 'closed').length)
     if (sel.value) await loadDetail(sel.value, true)
-  } catch (e: any) { state.value = 'error'; hint.value = String(e?.message || e) }
+  } catch (e: any) {
+    // A read can collide with a write; keep showing the last good data and let the next refresh retry.
+    if (state.value === 'loading' || state.value === 'error') { state.value = 'error'; hint.value = String(e?.message || e) }
+  }
 }
 async function loadDetail(id: string, keep = false) {
-  try { detail.value = await call('GET', '/' + encodeURIComponent(id)) } catch (e: any) { if (!keep) err.value = String(e?.message || e); else { sel.value = null; detail.value = null } }
+  try { const d = await call('GET', '/' + encodeURIComponent(id)); if (sel.value === id) detail.value = d } catch (e: any) { if (!keep) err.value = String(e?.message || e); else { sel.value = null; detail.value = null } }
 }
 async function act(op: string, body: Record<string, unknown>) {
   err.value = ''
@@ -67,19 +70,13 @@ const blocked = (i: Issue) => i.status === 'blocked' || (i.status === 'open' && 
 const col = (i: Issue) => (i.status === 'closed' ? 'closed' : blocked(i) ? 'blocked' : i.status === 'deferred' ? 'deferred' : i.status)
 const shown = computed(() => {
   const needle = q.value.trim().toLowerCase()
-  return issues.value.filter((i) => {
-    if (filter.value === 'active' && i.status === 'closed') return false
-    if (filter.value === 'closed' && i.status !== 'closed') return false
-    if (filter.value === 'ready' && !(i.ready && i.status !== 'closed')) return false
-    return !needle || (i.id + ' ' + i.title + ' ' + (i.labels || []).join(' ') + ' ' + (i.assignee || '')).toLowerCase().includes(needle)
-  }).sort((a, b) => a.priority - b.priority || (b.updated_at || '').localeCompare(a.updated_at || ''))
+  return issues.value.filter((i) => !needle || (i.id + ' ' + i.title + ' ' + (i.labels || []).join(' ') + ' ' + (i.assignee || '')).toLowerCase().includes(needle))
 })
-const columns = computed(() => ['open', 'in_progress', 'blocked', 'closed'].map((c) => ({ key: c, name: label[c], items: shown.value.filter((i) => col(i) === c || (c === 'open' && col(i) === 'deferred')) })))
-const counts = computed(() => ({
-  active: issues.value.filter((i) => i.status !== 'closed').length,
-  ready: issues.value.filter((i) => i.ready && i.status !== 'closed').length,
-  closed: issues.value.filter((i) => i.status === 'closed').length,
-  all: issues.value.length,
+const byPrio = (a: Issue, b: Issue) => a.priority - b.priority || (b.updated_at || '').localeCompare(a.updated_at || '')
+const COLS = [{ key: 'blocked', name: 'Blocked' }, { key: 'open', name: 'Ready' }, { key: 'in_progress', name: 'In progress' }, { key: 'closed', name: 'Closed' }]
+const columns = computed(() => COLS.map((c) => {
+  const items = shown.value.filter((i) => col(i) === c.key || (c.key === 'open' && col(i) === 'deferred'))
+  return { ...c, items: c.key === 'closed' ? items.sort((a, b) => (b.closed_at || b.updated_at || '').localeCompare(a.closed_at || a.updated_at || '')).slice(0, 40) : items.sort(byPrio), total: items.length }
 }))
 
 async function create() {
@@ -107,6 +104,13 @@ const addComment = async (i: Issue) => { const t = newComment.value.trim(); if (
 const when = (s?: string) => (s ? new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
 const short = (id: string) => id.split('-').slice(-1)[0]
 
+// The deck makes room for the sidebar; comment pins are re-placed once the layout settled.
+function applyLayout() {
+  document.documentElement.classList.toggle('bdr-side', props.open && mode.value === 'side')
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 60)
+}
+watch([() => props.open, mode], applyLayout)
+
 function onKey(ev: KeyboardEvent) {
   if (!props.open || ev.key !== 'Escape') return
   if (composing.value) composing.value = false
@@ -122,27 +126,21 @@ onMounted(() => {
   // Safety net: a push can be missed (e.g. a read colliding with a write); while the panel is open, refresh every few seconds.
   poll = setInterval(() => { if (props.open) load() }, 4000)
 })
-onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); if (poll) clearInterval(poll) })
+onBeforeUnmount(() => { document.documentElement.classList.remove('bdr-side'); window.removeEventListener('keydown', onKey); if (poll) clearInterval(poll) })
 watch(() => props.open, (o) => { if (o) load() })
 </script>
 
 <template>
-  <div v-show="open" class="bdi" @keydown.stop @mouseup.stop @mousedown.stop @click.stop>
+  <div v-show="open" class="bdi" :class="mode" @keydown.stop @mouseup.stop @mousedown.stop @click.stop>
     <div class="bdi-bar">
       <b>Tasks</b>
-      <span class="bdi-seg">
-        <button :class="{ on: view === 'list' }" @click="view = 'list'">List</button>
-        <button :class="{ on: view === 'board' }" @click="view = 'board'">Board</button>
-      </span>
-      <span class="bdi-seg">
-        <button v-for="f in (['active', 'ready', 'closed', 'all'] as const)" :key="f" :class="{ on: filter === f }" @click="filter = f">{{ f === 'active' ? 'Open' : f[0].toUpperCase() + f.slice(1) }} <i>{{ counts[f] }}</i></button>
-      </span>
-      <input v-model="q" class="bdi-search" placeholder="Search id, title, label…" />
+      <input v-model="q" class="bdi-search" placeholder="Search…" />
       <span class="grow" />
-      <button class="bdr-btn primary" :disabled="state !== 'ok'" @click="composing = true; closeDrawer()">＋ New issue</button>
+      <button class="bdr-btn primary" :disabled="state !== 'ok'" @click="composing = true; sel = null; detail = null">＋ New</button>
+      <button class="bdr-btn" :title="mode === 'side' ? 'Expand to a full-page board' : 'Back to the sidebar'" @click="mode = mode === 'side' ? 'full' : 'side'">{{ mode === 'side' ? '⤢' : '⤡' }}</button>
       <button class="bdr-btn" title="Close (Esc)" @click="emit('update:open', false)">✕</button>
     </div>
-    <div v-if="err" class="bdi-err">{{ err }}
+    <div v-if="err" class="bdi-err"><span>{{ err }}</span>
       <button v-if="forceId" class="bdr-btn" @click="closeIssue(issues.find((x) => x.id === forceId)!, true)">Close anyway</button>
       <button class="bdr-btn" @click="err = ''; forceId = ''">dismiss</button>
     </div>
@@ -153,33 +151,25 @@ watch(() => props.open, (o) => { if (o) load() })
     <div v-else-if="state === 'error'" class="bdi-empty">Could not reach Beads: {{ hint }}</div>
 
     <div v-else class="bdi-main">
-      <!-- list -->
-      <div v-if="view === 'list'" class="bdi-list">
-        <div v-if="!shown.length" class="bdi-empty">Nothing here. {{ filter !== 'all' ? 'Try another filter, or ' : '' }}create an issue.</div>
-        <button v-for="i in shown" :key="i.id" class="bdi-row" :class="{ sel: sel === i.id, closed: i.status === 'closed' }" @click="openIssue(i)">
-          <span class="bdi-p" :class="'p' + i.priority">P{{ i.priority }}</span>
-          <span class="bdi-t">{{ i.title }}</span>
-          <span v-for="l in i.labels || []" :key="l" class="bdi-chip">{{ l }}</span>
-          <span class="bdi-chip" :class="'s-' + col(i)">{{ label[col(i)] || i.status }}</span>
-          <span class="bdi-chip dim">{{ i.issue_type }}</span>
-          <span v-if="i.comment_count" class="dim">💬 {{ i.comment_count }}</span>
-          <span class="dim bdi-id">{{ i.id }}</span>
-        </button>
-      </div>
-      <!-- board -->
-      <div v-else class="bdi-board">
-        <div v-for="c in columns" :key="c.key" class="bdi-col">
-          <div class="bdi-colh">{{ c.name }} <i>{{ c.items.length }}</i></div>
-          <button v-for="i in c.items" :key="i.id" class="bdi-card" :class="{ sel: sel === i.id }" @click="openIssue(i)">
-            <div class="bdi-t">{{ i.title }}</div>
-            <div class="bdi-meta"><span class="bdi-p" :class="'p' + i.priority">P{{ i.priority }}</span><span class="bdi-chip dim">{{ i.issue_type }}</span><span v-for="l in i.labels || []" :key="l" class="bdi-chip">{{ l }}</span><span class="grow" /><span class="dim bdi-id">{{ i.id }}</span></div>
-          </button>
+      <!-- kanban: stacked sections in the sidebar, columns when expanded -->
+      <div v-show="mode === 'full' || !(composing || detail)" class="bdi-board">
+        <div v-for="c in columns" :key="c.key" class="bdi-col" :class="{ folded: mode === 'side' && fold[c.key] }">
+          <div class="bdi-colh" @click="mode === 'side' && (fold[c.key] = !fold[c.key])">
+            <span v-if="mode === 'side'" class="dim">{{ fold[c.key] ? '▸' : '▾' }}</span> {{ c.name }} <i>{{ c.total }}</i>
+          </div>
+          <template v-if="!(mode === 'side' && fold[c.key])">
+            <div v-if="!c.items.length" class="bdi-none">—</div>
+            <button v-for="i in c.items" :key="i.id" class="bdi-card" :class="{ sel: sel === i.id, done: i.status === 'closed' }" @click="openIssue(i)">
+              <div class="bdi-t">{{ i.title }}</div>
+              <div class="bdi-meta"><span class="bdi-p" :class="'p' + i.priority">P{{ i.priority }}</span><span class="bdi-chip dim">{{ i.issue_type }}</span><span v-for="l in i.labels || []" :key="l" class="bdi-chip">{{ l }}</span><span v-if="i.comment_count" class="dim">💬 {{ i.comment_count }}</span><span class="grow" /><span class="dim bdi-id">{{ short(i.id) }}</span></div>
+            </button>
+          </template>
         </div>
       </div>
 
       <!-- drawer: new issue -->
       <aside v-if="composing" class="bdi-drawer">
-        <div class="bdi-dh"><b>New issue</b><span class="grow" /><button class="bdr-btn" @click="composing = false">Cancel</button></div>
+        <div class="bdi-dh"><button v-if="mode === 'side'" class="bdr-btn" @click="composing = false">← Back</button><b>New issue</b><span class="grow" /><button v-if="mode === 'full'" class="bdr-btn" @click="composing = false">Cancel</button></div>
         <label>Title<input v-model="nw.title" placeholder="What needs doing?" @keydown.enter.prevent="create" /></label>
         <label>Description<textarea v-model="nw.description" rows="6" placeholder="Context, what done looks like…" /></label>
         <div class="bdi-two">
@@ -191,10 +181,10 @@ watch(() => props.open, (o) => { if (o) load() })
 
       <!-- drawer: issue -->
       <aside v-else-if="detail" class="bdi-drawer">
-        <div class="bdi-dh"><span class="dim">{{ detail.id }}</span><span class="grow" />
+        <div class="bdi-dh"><button v-if="mode === 'side'" class="bdr-btn" @click="closeDrawer">← Back</button><span class="dim">{{ detail.id }}</span><span class="grow" />
           <button v-if="detail.status !== 'closed'" class="bdr-btn" @click="closeIssue(detail)">Close issue</button>
           <button v-else class="bdr-btn" @click="act('reopen', { id: detail.id })">Reopen</button>
-          <button class="bdr-btn" @click="closeDrawer">✕</button></div>
+          <button v-if="mode === 'full'" class="bdr-btn" @click="closeDrawer">✕</button></div>
         <input class="bdi-title" :value="detail.title" @change="field(detail, 'title', ($event.target as HTMLInputElement).value)" />
         <label>Description<textarea :value="detail.description" rows="5" placeholder="Add a description…" @change="field(detail, 'description', ($event.target as HTMLTextAreaElement).value)" /></label>
         <label>Notes<textarea :value="detail.notes" rows="3" placeholder="Working notes" @change="field(detail, 'notes', ($event.target as HTMLTextAreaElement).value)" /></label>
@@ -231,15 +221,25 @@ watch(() => props.open, (o) => { if (o) load() })
 </template>
 
 <style>
-.bdi { position: fixed; inset: 36px 0 0 0; display: flex; flex-direction: column; background: #101216; color: #eee; pointer-events: auto; font-size: 13px; line-height: 1.4; }
+.bdi { position: fixed; top: 36px; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; background: #101216; color: #eee; pointer-events: auto; font-size: 13px; line-height: 1.4; }
 .bdi, .bdi * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; letter-spacing: normal; text-transform: none; }
+.bdi.side { right: auto; width: 380px; border-right: 1px solid #ffffff1f; z-index: 3; }
+html.bdr-side #app { padding-left: 380px !important; }
 .bdi i { font-style: normal; color: #888; margin-left: 4px; }
 .bdi-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #ffffff1a; background: #14161a; }
 .bdi-seg { display: inline-flex; border: 1px solid #ffffff2a; border-radius: 7px; overflow: hidden; }
 .bdi-seg button { padding: 4px 10px; border: 0; background: none; color: #bbb; cursor: pointer; font-size: 12px; }
 .bdi-seg button.on { background: #ffffff1c; color: #fff; }
 .bdi-search, .bdi input, .bdi select, .bdi textarea { padding: 5px 8px; border-radius: 6px; border: 1px solid #ffffff2a; background: #0b0c0f; color: #eee; font-size: 13px; }
-.bdi-search { width: 220px; }
+.bdi-search { width: 130px; flex: 1; max-width: 220px; }
+.bdi.side .bdi-main { flex-direction: column; }
+.bdi.side .bdi-board { display: flex; flex-direction: column; grid-template-columns: none; overflow: auto; padding: 8px; gap: 8px; flex: 1; }
+.bdi.side .bdi-drawer { width: auto; flex: 1; border-left: 0; }
+.bdi.side .bdi-col { flex: none; overflow: visible; }
+.bdi.side .bdi-colh { cursor: pointer; }
+.bdi-col.folded { padding-bottom: 2px; }
+.bdi-none { color: #666; padding: 0 6px 4px; }
+.bdi-card.done .bdi-t { color: #888; }
 .bdi-err { padding: 6px 14px; background: #4a1d19; color: #ffb4a8; display: flex; gap: 10px; align-items: center; }
 .bdi-empty { padding: 40px; color: #999; text-align: center; } .bdi-empty code { background: #ffffff14; padding: 1px 6px; border-radius: 4px; }
 .bdi-main { flex: 1; min-height: 0; display: flex; }

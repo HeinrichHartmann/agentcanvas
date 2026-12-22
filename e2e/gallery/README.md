@@ -39,14 +39,14 @@ The agent answered through the CLI; the reply shows in the thread and the commen
 ## 3. 3 Tasks setup
 
 ### 3.1 Tasks without a database
-A project without Beads gets a clear message instead of an error.
+The Tasks sidebar opens next to the deck. A project without Beads gets a clear message instead of an error.
 
 ![Tasks without a database](3-tasks-setup/01-tasks-without-a-database.png)
 
-### 3.2 Empty task list
-After `bd init` the panel is live and empty.
+### 3.2 Empty task sidebar
+After `bd init` the sidebar is live and empty, with the deck right next to it.
 
-![Empty task list](3-tasks-setup/02-empty-task-list.png)
+![Empty task sidebar](3-tasks-setup/02-empty-task-sidebar.png)
 
 ## 4. 4 Plan work with the agent
 
@@ -71,14 +71,14 @@ The comment shows in the thread. The watch stream delivered it to the agent as I
 ![The agent noticed](4-plan-work-with-the-agent/04-the-agent-noticed.png)
 
 ### 4.5 Agent adds and claims issues
-The agent split the work with `bd`. The list updated without a reload; the claimed issue is In progress.
+The agent split the work with `bd`. The sidebar updated without a reload; the claimed issue moved to In progress. The deck stays visible on the right.
 
 ![Agent adds and claims issues](4-plan-work-with-the-agent/05-agent-adds-and-claims-issues.png)
 
-### 4.6 Board view
-The same issues as a board: Open, In progress, Blocked, Closed.
+### 4.6 Expanded board
+The expand button turns the sidebar into the full-page board: Blocked, Ready, In progress, Closed.
 
-![Board view](4-plan-work-with-the-agent/06-board-view.png)
+![Expanded board](4-plan-work-with-the-agent/06-expanded-board.png)
 
 ## 5. 5 Re-prioritise and finish
 
@@ -87,17 +87,7 @@ The human raised the priority to P0, added a label, and made it depend on the gr
 
 ![Priority, label and dependency](5-re-prioritise-and-finish/01-priority-label-and-dependency.png)
 
-### 5.2 List after the edit
-The list is re-sorted by priority. The agent was told about the priority change too.
+### 5.2 Sidebar after the edit
+The sidebar re-sorts by priority. The agent was told about the priority change too.
 
-![List after the edit](5-re-prioritise-and-finish/02-list-after-the-edit.png)
-
-### 5.3 Blocked issue refuses to close
-Beads guards dependencies: the UI shows the reason and offers "Close anyway".
-
-![Blocked issue refuses to close](5-re-prioritise-and-finish/03-blocked-issue-refuses-to-close.png)
-
-### 5.4 Closed issues
-The closed filter shows what is done.
-
-![Closed issues](5-re-prioritise-and-finish/04-closed-issues.png)
+![Sidebar after the edit](5-re-prioritise-and-finish/02-sidebar-after-the-edit.png)
