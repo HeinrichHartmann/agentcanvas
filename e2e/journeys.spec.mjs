@@ -128,6 +128,8 @@ test('4. Plan work together with the agent', async () => {
   await page.locator('.bdi-drawer textarea[placeholder^="Comment"]').fill('Agent: please split this into two tasks.')
   await shot('Comment on the issue', 'The human leaves an instruction on the issue itself.')
   await page.locator('.bdi-drawer .primary', { hasText: 'Comment' }).click()
+  await expect(page.locator('.bdi-drawer .bdr-msg', { hasText: 'split this into two tasks' })).toBeVisible()   // shown at once, not only after a reload
+  await expect(page.locator('.bdi-drawer .bdr-msg.pending')).toHaveCount(0)
   await waitFor(() => watchOut.includes('split this into two tasks'))
   await shot('The agent noticed', 'The comment shows in the thread. The watch stream delivered it to the agent as ISSUE CHANGED with the comment text.')
 
@@ -147,8 +149,26 @@ test('4. Plan work together with the agent', async () => {
   await page.locator('.bdi-bar button', { hasText: '⤡' }).click()
 })
 
+test('4b. A ticket named on a slide opens in the sidebar', async () => {
+  J('4b Tickets on slides')
+  const issue = JSON.parse(bd('list', '--json')).find((i) => i.title.startsWith('Redesign'))
+  const short = issue.id.split('-').pop()
+  const slides = path.join(project, '.agentcanvas', 'boards', 'main', 'slides.md')
+  fs.appendFileSync(slides, `\n---\n\n# Open work\n\n| To-do | Ticket |\n|---|---|\n| Checkout summary | \`${short}\` |\n\nSame ticket as a link: [open it](bd:${issue.id})\n`)
+  await page.waitForTimeout(1500)
+  await page.goto(url + '/7')
+  await page.waitForTimeout(1500)
+  await page.locator('.bdi-bar button', { hasText: '✕' }).click().catch(() => {})
+  await expect(page.locator('#slide-content .slidev-page-active code.bdr-ticket').first()).toBeVisible()
+  await shot('Ticket ids on a slide are links', 'Inline-code ticket ids (and [text](bd:ID) links) on a slide are underlined: they are known issues. The Tasks sidebar is closed.')
+  await page.locator('#slide-content .slidev-page-active code.bdr-ticket').first().click()
+  await expect(page.locator('.bdi-drawer .bdi-title')).toHaveValue('Redesign the checkout summary')
+  await shot('Click opens the ticket beside the slide', 'Clicking the id opens the Tasks sidebar on that ticket, and the id on the slide stays highlighted.')
+})
+
 test('5. Re-prioritise, link and finish', async () => {
   J('5 Re-prioritise and finish')
+  await page.locator('.bdi-drawer button', { hasText: '← Back' }).click()   // 4b left the Redesign ticket open
   await page.locator('.bdi-card', { hasText: 'delivery date banner' }).click()
   const drawer = page.locator('.bdi-drawer')
   await expect(drawer.locator('.bdi-title')).toHaveValue(/delivery date banner/)
@@ -166,6 +186,8 @@ test('5. Re-prioritise, link and finish', async () => {
   await shot('Sidebar after the edit', 'The sidebar re-sorts by priority. The agent was told about the priority change too.')
 
   await page.locator('.bdi-card', { hasText: 'delivery date banner' }).click()
+  await expect(drawer.locator('.bdi-title')).toHaveValue(/delivery date banner/)
+  await page.waitForTimeout(800)
   await drawer.getByRole('button', { name: 'Close issue' }).click()
   await expect(page.locator('.bdi-err')).toContainText(/blocked/i)
   await shot('Blocked issue refuses to close', 'Beads guards dependencies: the UI shows the reason and offers "Close anyway".')

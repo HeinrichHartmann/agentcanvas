@@ -80,24 +80,36 @@ The expand button turns the sidebar into the full-page board: Blocked, Ready, In
 
 ![Expanded board](4-plan-work-with-the-agent/06-expanded-board.png)
 
-## 5. 5 Re-prioritise and finish
+## 5. 4b Tickets on slides
 
-### 5.1 Priority, label and dependency
+### 5.1 Ticket ids on a slide are links
+Inline-code ticket ids (and [text](bd:ID) links) on a slide are underlined: they are known issues. The Tasks sidebar is closed.
+
+![Ticket ids on a slide are links](4b-tickets-on-slides/01-ticket-ids-on-a-slide-are-links.png)
+
+### 5.2 Click opens the ticket beside the slide
+Clicking the id opens the Tasks sidebar on that ticket, and the id on the slide stays highlighted.
+
+![Click opens the ticket beside the slide](4b-tickets-on-slides/02-click-opens-the-ticket-beside-the-slide.png)
+
+## 6. 5 Re-prioritise and finish
+
+### 6.1 Priority, label and dependency
 The human raised the priority to P0, added a label, and made it depend on the grouping issue.
 
 ![Priority, label and dependency](5-re-prioritise-and-finish/01-priority-label-and-dependency.png)
 
-### 5.2 Sidebar after the edit
+### 6.2 Sidebar after the edit
 The sidebar re-sorts by priority. The agent was told about the priority change too.
 
 ![Sidebar after the edit](5-re-prioritise-and-finish/02-sidebar-after-the-edit.png)
 
-### 5.3 Blocked issue refuses to close
+### 6.3 Blocked issue refuses to close
 Beads guards dependencies: the UI shows the reason and offers "Close anyway".
 
 ![Blocked issue refuses to close](5-re-prioritise-and-finish/03-blocked-issue-refuses-to-close.png)
 
-### 5.4 Closed issues
+### 6.4 Closed issues
 The Closed column of the expanded board shows what is done.
 
 ![Closed issues](5-re-prioritise-and-finish/04-closed-issues.png)

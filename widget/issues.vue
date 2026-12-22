@@ -1,7 +1,7 @@
 <!-- MANAGED BY AGENTCANVAS: overwritten on every `agentcanvas` start. Do not edit. -->
 <!-- Tasks: a read-write view of the project's Beads (`bd`) database, next to the deck. The agent is told about every change. -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 type Issue = {
   id: string; title: string; description?: string; notes?: string; design?: string; acceptance_criteria?: string
@@ -20,6 +20,7 @@ const state = ref('loading')   // loading | ok | no-bd | no-db
 const hint = ref('')
 const issues = ref<Issue[]>([])
 const err = ref('')
+const syncErr = ref('')   // last failed refresh; shown quietly, cleared by the next success
 const mode = ref<'side' | 'full'>('side')   // side: compact kanban next to the deck; full: four columns across the page
 const fold = ref<Record<string, boolean>>({ closed: true })
 const q = ref('')
@@ -47,11 +48,13 @@ async function call(method: string, path: string, body?: unknown) {
 async function load() {
   try {
     const j = await call('GET', '')
+    syncErr.value = ''
     state.value = j.state; hint.value = j.hint || ''; issues.value = j.issues || []
     emit('count', issues.value.filter((i) => i.status !== 'closed').length)
     if (sel.value) await loadDetail(sel.value, true)
   } catch (e: any) {
     // A read can collide with a write; keep showing the last good data and let the next refresh retry.
+    syncErr.value = String(e?.message || e)
     if (state.value === 'loading' || state.value === 'error') { state.value = 'error'; hint.value = String(e?.message || e) }
   }
 }
@@ -99,7 +102,25 @@ async function closeIssue(i: Issue, force = false) {
 }
 const addLabel = async (i: Issue) => { const l = newLabel.value.trim(); if (l && await act('label', { id: i.id, label: l })) newLabel.value = '' }
 const addDep = async (i: Issue) => { const d = newDep.value.trim(); if (d && await act('dep', { id: i.id, on: d })) newDep.value = '' }
-const addComment = async (i: Issue) => { const t = newComment.value.trim(); if (t && await act('comment', { id: i.id, text: t })) newComment.value = '' }
+const posting = ref(false)
+const drawerEl = ref<HTMLElement | null>(null)
+const commentBox = ref<HTMLTextAreaElement | null>(null)
+const jumpToComment = () => { toBottom(); nextTick(() => commentBox.value?.focus()) }
+const toBottom = () => nextTick(() => { if (drawerEl.value) drawerEl.value.scrollTop = drawerEl.value.scrollHeight })
+// Optimistic: the comment shows up at once (greyed, "sending…"), the button is locked while it is stored, and an error puts the text back.
+async function addComment(i: Issue) {
+  const text = newComment.value.trim()
+  if (!text || posting.value) return
+  posting.value = true
+  const pending = { id: 'pending-' + Date.now(), author: 'human', text, created_at: new Date().toISOString(), pending: true }
+  detail.value = { ...i, comments: [...(i.comments || []), pending] } as Issue
+  newComment.value = ''
+  toBottom()
+  const ok = await act('comment', { id: i.id, text })
+  if (!ok) { newComment.value = text; if (detail.value) detail.value = { ...detail.value, comments: (detail.value.comments || []).filter((c: any) => !c.pending) } as Issue }
+  posting.value = false
+  toBottom()
+}
 
 const when = (s?: string) => (s ? new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
 const short = (id: string) => id.split('-').slice(-1)[0]
@@ -111,6 +132,41 @@ function applyLayout() {
 }
 watch([() => props.open, mode], applyLayout)
 
+// ---- Linking: tickets named on a slide open in the sidebar. ----
+// Any inline code that is exactly an issue id (full `TakeHome-88m` or just the short part `88m`) and any link
+// [text](bd:88m) becomes clickable. The match is exact and short ids must be unique, so ordinary words never turn into links.
+function ticketFor(token: string): Issue | null {
+  const k = token.trim().toLowerCase()
+  if (!k) return null
+  const full = issues.value.find((i) => i.id.toLowerCase() === k)
+  if (full) return full
+  const hits = issues.value.filter((i) => i.id.toLowerCase().endsWith('-' + k))
+  return hits.length === 1 ? hits[0] : null
+}
+function decorate() {
+  const root = document.querySelector('#slide-content')
+  if (!root) return
+  root.querySelectorAll('code, a[href^="bd:"]').forEach((el) => {
+    if (el.closest('.bdi, .bdr-root')) return
+    const a = el as HTMLAnchorElement
+    const token = a.tagName === 'A' ? (a.getAttribute('href') || '').slice(3) : a.textContent || ''
+    const issue = ticketFor(token)
+    if (issue) { a.dataset.bdTicket = issue.id; a.classList.add('bdr-ticket'); a.classList.toggle('bdr-ticket-sel', sel.value === issue.id); a.title = issue.title }
+    else if (a.dataset.bdTicket) { delete a.dataset.bdTicket; a.classList.remove('bdr-ticket', 'bdr-ticket-sel') }
+  })
+}
+function onTicketClick(ev: MouseEvent) {
+  const el = (ev.target as HTMLElement)?.closest?.('[data-bd-ticket]') as HTMLElement | null
+  if (!el || ev.shiftKey) return   // Shift-click still comments
+  const issue = issues.value.find((i) => i.id === el.dataset.bdTicket)
+  if (!issue) return
+  ev.preventDefault(); ev.stopPropagation()
+  emit('update:open', true)
+  openIssue(issue)
+}
+let deco: MutationObserver | null = null
+watch([issues, sel], () => nextTick(decorate))
+
 function onKey(ev: KeyboardEvent) {
   if (!props.open || ev.key !== 'Escape') return
   if (composing.value) composing.value = false
@@ -121,12 +177,15 @@ let poll: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
   load()
   window.addEventListener('keydown', onKey)
+  document.addEventListener('click', onTicketClick, true)
+  const attach = () => { const r = document.querySelector('#slide-content'); if (r) { deco = new MutationObserver(() => decorate()); deco.observe(r, { childList: true, subtree: true }); decorate() } else setTimeout(attach, 300) }
+  attach()
   const hot = (import.meta as any).hot
   hot?.on('agentcanvas:issues', load)
   // Safety net: a push can be missed (e.g. a read colliding with a write); while the panel is open, refresh every few seconds.
   poll = setInterval(() => { if (props.open) load() }, 4000)
 })
-onBeforeUnmount(() => { document.documentElement.classList.remove('bdr-side'); window.removeEventListener('keydown', onKey); if (poll) clearInterval(poll) })
+onBeforeUnmount(() => { document.removeEventListener('click', onTicketClick, true); deco?.disconnect(); document.documentElement.classList.remove('bdr-side'); window.removeEventListener('keydown', onKey); if (poll) clearInterval(poll) })
 watch(() => props.open, (o) => { if (o) load() })
 </script>
 
@@ -145,6 +204,7 @@ watch(() => props.open, (o) => { if (o) load() })
       <button class="bdr-btn" @click="err = ''; forceId = ''">dismiss</button>
     </div>
 
+    <div v-if="syncErr" class="bdi-sync">Could not refresh: {{ syncErr }}</div>
     <div v-if="state === 'loading'" class="bdi-empty">Loading…</div>
     <div v-else-if="state === 'no-bd'" class="bdi-empty"><b>Beads (bd) is not installed.</b><br />{{ hint }}</div>
     <div v-else-if="state === 'no-db'" class="bdi-empty"><b>No Beads database for this project yet.</b><br />Run <code>bd init</code> in the project directory, then reopen this panel.</div>
@@ -180,8 +240,9 @@ watch(() => props.open, (o) => { if (o) load() })
       </aside>
 
       <!-- drawer: issue -->
-      <aside v-else-if="detail" class="bdi-drawer">
+      <aside v-else-if="detail" ref="drawerEl" class="bdi-drawer">
         <div class="bdi-dh"><button v-if="mode === 'side'" class="bdr-btn" @click="closeDrawer">← Back</button><span class="dim">{{ detail.id }}</span><span class="grow" />
+          <button class="bdr-btn" title="Jump to the comment box" @click="jumpToComment">💬 Comment</button>
           <button v-if="detail.status !== 'closed'" class="bdr-btn" @click="closeIssue(detail)">Close issue</button>
           <button v-else class="bdr-btn" @click="act('reopen', { id: detail.id })">Reopen</button>
           <button v-if="mode === 'full'" class="bdr-btn" @click="closeDrawer">✕</button></div>
@@ -212,9 +273,9 @@ watch(() => props.open, (o) => { if (o) load() })
         <input v-model="newDep" class="bdi-inline wide" placeholder="issue id this depends on" @keydown.enter.prevent="addDep(detail)" />
 
         <div class="bdi-sec">Comments <i>{{ detail.comments?.length || 0 }}</i></div>
-        <div v-for="c in detail.comments || []" :key="c.id" class="bdr-msg" :class="{ agent: c.author !== 'human' }"><b>{{ c.author === 'human' ? 'You' : c.author }}</b> <span class="dim">{{ when(c.created_at) }}</span><div class="bdi-pre">{{ c.text }}</div></div>
-        <textarea v-model="newComment" rows="2" placeholder="Comment — the agent sees it  (⌘/Ctrl+Enter)" @keydown.meta.enter.prevent="addComment(detail)" @keydown.ctrl.enter.prevent="addComment(detail)" />
-        <button class="bdr-btn primary" :disabled="!newComment.trim()" @click="addComment(detail)">Comment</button>
+        <div v-for="c in detail.comments || []" :key="c.id" class="bdr-msg" :class="{ agent: c.author !== 'human', pending: (c as any).pending }"><b>{{ c.author === 'human' ? 'You' : c.author }}</b> <span class="dim">{{ (c as any).pending ? 'sending…' : when(c.created_at) }}</span><div class="bdi-pre">{{ c.text }}</div></div>
+        <textarea ref="commentBox" v-model="newComment" rows="2" placeholder="Comment — the agent sees it  (⌘/Ctrl+Enter)" @keydown.meta.enter.prevent="addComment(detail)" @keydown.ctrl.enter.prevent="addComment(detail)" />
+        <button class="bdr-btn primary" :disabled="!newComment.trim() || posting" @click="addComment(detail)">{{ posting ? 'Posting…' : 'Comment' }}</button>
       </aside>
     </div>
   </div>
@@ -238,6 +299,10 @@ html.bdr-side #app { padding-left: 380px !important; }
 .bdi.side .bdi-col { flex: none; overflow: visible; }
 .bdi.side .bdi-colh { cursor: pointer; }
 .bdi-col.folded { padding-bottom: 2px; }
+code.bdr-ticket, a.bdr-ticket { cursor: pointer; border-bottom: 1px dotted #ff7a6a; }
+code.bdr-ticket:hover, a.bdr-ticket:hover { background: #ff7a6a33; }
+.bdr-ticket-sel { background: #ff7a6a55 !important; outline: 1px solid #ff7a6a; border-radius: 3px; }
+.bdi-sync { padding: 3px 14px; font-size: 11px; color: #ffb4a8; background: #2a1613; }
 .bdi-none { color: #666; padding: 0 6px 4px; }
 .bdi-card.done .bdi-t { color: #888; }
 .bdi-err { padding: 6px 14px; background: #4a1d19; color: #ffb4a8; display: flex; gap: 10px; align-items: center; }
@@ -262,6 +327,7 @@ html.bdr-side #app { padding-left: 380px !important; }
 .bdi-drawer { width: 460px; flex: none; overflow: auto; padding: 12px 14px 24px; border-left: 1px solid #ffffff1a; background: #14161a; display: flex; flex-direction: column; gap: 10px; }
 .bdi-drawer label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #999; }
 .bdi-drawer textarea { width: 100%; resize: vertical; }
+.bdi-dh .bdr-btn { white-space: nowrap; padding: 3px 7px; }
 .bdi-dh { display: flex; align-items: center; gap: 8px; }
 .bdi-title { font-size: 17px !important; font-weight: 700; background: none !important; border-color: transparent !important; padding: 4px 0 !important; }
 .bdi-title:hover, .bdi-title:focus { border-color: #ffffff2a !important; padding: 4px 8px !important; }
@@ -271,6 +337,7 @@ html.bdr-side #app { padding-left: 380px !important; }
 .bdi-inline { width: 110px; } .bdi-inline.wide { width: 100%; }
 .bdi-dep { display: flex; gap: 6px; align-items: baseline; } .bdi-dep > a:first-child { color: #8cc4ff; cursor: pointer; }
 .bdi-dep .x { margin-left: auto; }
+.bdr-msg.pending { opacity: .55; }
 .bdi-pre { white-space: pre-wrap; }
 .bdi-dates { font-size: 11px; }
 </style>
