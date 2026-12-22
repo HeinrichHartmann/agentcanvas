@@ -6,8 +6,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 type Page = { slug: string; rel: string; title: string; type: string; tags: string[]; updated: string }
 type Full = { slug: string; rel: string; title: string; type: string; tags: string[]; sources: string[]; related: { slug: string; ok: boolean }[]; created: string; updated: string; html: string; backlinks: { slug: string; rel: string; title: string }[] }
 
-const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ (e: 'update:open', v: boolean): void }>()
+const props = defineProps<{ open: boolean; side: 'left' | 'right' }>()
+const emit = defineEmits<{ (e: 'update:open', v: boolean): void; (e: 'layout', width: number): void; (e: 'drag', x: number | null): void; (e: 'move', side: 'left' | 'right'): void }>()
 
 const loaded = ref(false)
 const exists = ref(true)
@@ -99,8 +99,19 @@ let deco: MutationObserver | null = null
 watch([all, cur, () => props.open], () => nextTick(decorate))
 
 function applyLayout() {
-  document.documentElement.classList.toggle('bdr-side-wiki', props.open)
+  emit('layout', props.open ? 440 : 0)
   setTimeout(() => window.dispatchEvent(new Event('resize')), 60)
+}
+// Drag the title to the other half of the screen to move the panel there.
+function startDrag(ev: PointerEvent) {
+  const move = (e: PointerEvent) => emit('drag', e.clientX)
+  const up = (e: PointerEvent) => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+    emit('drag', null)
+    if (Math.abs(e.clientX - ev.clientX) > 40) emit('move', e.clientX < window.innerWidth / 2 ? 'left' : 'right')
+  }
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  ev.preventDefault()
 }
 watch(() => props.open, (o) => { applyLayout(); if (o) loadList() })
 function onKey(ev: KeyboardEvent) {
@@ -110,6 +121,7 @@ function onKey(ev: KeyboardEvent) {
 let poll: ReturnType<typeof setInterval> | null = null
 async function refresh() { await loadList(); if (cur.value) { try { cur.value = await get('/' + encodeURIComponent(cur.value.rel.slice(0, -3))) } catch { cur.value = null } } }
 onMounted(() => {
+  applyLayout()
   loadList()
   window.addEventListener('keydown', onKey)
   document.addEventListener('click', onSlideClick, true)
@@ -119,17 +131,17 @@ onMounted(() => {
   attach()
 })
 onBeforeUnmount(() => {
-  document.documentElement.classList.remove('bdr-side-wiki')
+  emit('layout', 0)
   window.removeEventListener('keydown', onKey); document.removeEventListener('click', onSlideClick, true)
   deco?.disconnect(); if (poll) clearInterval(poll)
 })
 </script>
 
 <template>
-  <div v-show="open" class="bdi side wiki" @keydown.stop @mouseup.stop @mousedown.stop @click.stop>
+  <div v-show="open" class="bdi side wiki" :class="side" @keydown.stop @mouseup.stop @mousedown.stop @click.stop>
     <div class="bdi-bar">
       <button v-if="cur" class="bdr-btn" @click="back">← Back</button>
-      <b>{{ cur ? '' : 'Wiki' }}</b>
+      <b class="bdi-grip" title="Drag to the other side" @pointerdown="startDrag">⠿ Wiki</b>
       <input v-if="!cur" v-model="q" class="bdi-search" placeholder="Search pages…" />
       <span class="grow" />
       <button class="bdr-btn" title="Close (Esc)" @click="emit('update:open', false)">✕</button>
@@ -142,15 +154,16 @@ onBeforeUnmount(() => {
     <div v-else ref="body" class="bdw-body" @click="onBodyClick">
       <template v-if="cur">
         <h1 class="bdw-h">{{ cur.title }}</h1>
-        <div class="bdi-chips">
-          <span v-if="cur.type" class="bdi-chip">{{ cur.type }}</span>
-          <span v-for="t in cur.tags" :key="t" class="bdi-chip dim">{{ t }}</span>
-          <span v-if="cur.updated" class="dim bdi-dates">updated {{ cur.updated }}</span>
+        <!-- the page header (frontmatter) first: what kind of page this is, where it comes from, what it relates to -->
+        <div class="bdw-props">
+          <template v-if="cur.type"><span class="bdw-k">Type</span><span><span class="bdi-chip">{{ cur.type }}</span></span></template>
+          <template v-if="cur.tags.length"><span class="bdw-k">Tags</span><span class="bdi-chips"><span v-for="t in cur.tags" :key="t" class="bdi-chip dim">{{ t }}</span></span></template>
+          <template v-if="cur.related.length"><span class="bdw-k">Related</span><span class="bdi-chips"><a v-for="r in cur.related" :key="r.slug" class="bdw-rel" :class="{ miss: !r.ok }" :data-wiki="r.ok ? r.slug : null" href="#">{{ r.slug }}</a></span></template>
+          <template v-if="cur.sources.length"><span class="bdw-k">Sources</span><span><div v-for="s in cur.sources" :key="s" class="bdw-src">{{ s }}</div></span></template>
+          <template v-if="cur.updated || cur.created"><span class="bdw-k">Dates</span><span class="dim">{{ cur.updated ? 'updated ' + cur.updated : '' }}{{ cur.updated && cur.created ? ' · ' : '' }}{{ cur.created ? 'created ' + cur.created : '' }}</span></template>
+          <span class="bdw-k">File</span><span class="dim bdw-src">{{ cur.rel }}</span>
         </div>
         <div class="bdw-md" v-html="cur.html" />
-        <template v-if="cur.sources.length"><div class="bdi-sec">Sources</div><div v-for="s in cur.sources" :key="s" class="bdw-src">{{ s }}</div></template>
-        <template v-if="cur.related.length"><div class="bdi-sec">Related</div>
-          <div class="bdi-chips"><a v-for="r in cur.related" :key="r.slug" class="bdw-rel" :class="{ miss: !r.ok }" :data-wiki="r.ok ? r.slug : null" href="#">{{ r.slug }}</a></div></template>
         <template v-if="cur.backlinks.length"><div class="bdi-sec">Linked from</div>
           <div v-for="b in cur.backlinks" :key="b.rel"><a class="bdw-rel" :data-wiki="b.rel.replace(/\.md$/, '')" href="#">{{ b.title }}</a></div></template>
       </template>
@@ -169,9 +182,10 @@ onBeforeUnmount(() => {
 
 <style>
 .bdi.side.wiki { width: 440px; }
-html.bdr-side-wiki #app { padding-right: 440px !important; }
 .bdw-body { flex: 1; overflow: auto; padding: 10px 16px 30px; }
-.bdw-h { font-size: 22px; margin: 6px 0 8px; }
+.bdw-h { font-size: 22px; margin: 6px 0 10px; }
+.bdw-props { display: grid; grid-template-columns: 62px 1fr; gap: 6px 10px; padding: 10px 12px; margin-bottom: 8px; background: #ffffff09; border: 1px solid #ffffff14; border-radius: 8px; font-size: 12px; align-items: baseline; }
+.bdw-k { color: #888; text-transform: uppercase !important; letter-spacing: .04em !important; font-size: 10px; }
 .bdw-group { margin-bottom: 14px; }
 .bdw-row { display: flex; gap: 8px; align-items: baseline; padding: 5px 8px; border-radius: 6px; color: #eee; text-decoration: none; cursor: pointer; }
 .bdw-row:hover { background: #ffffff10; }

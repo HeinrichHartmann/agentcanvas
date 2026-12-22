@@ -108,7 +108,9 @@ closed), and the id stays highlighted on the slide.
 
 The project's factual knowledge lives in a wiki folder: `./wiki` (or the path in `$AGENTCANVAS_WIKI`), plain
 Markdown pages with a YAML header, in the "LLM wiki" layout. The board header has a **Wiki** button that renders
-the folder in a sidebar on the right: pages grouped by `type`, search, links, backlinks. There is no database;
+the folder in a sidebar (right by default; Tasks is on the left, both can be open, drag a panel's title to the other
+side): pages grouped by `type`, search, links, backlinks. A page shows its header first (type, tags, related, sources,
+dates, file), then the body. There is no database;
 the files are the wiki, so edit them like any other file.
 
 ```

@@ -135,3 +135,18 @@ The wiki page is rendered next to the slide: type, tags, body, sources, related 
 The page index, grouped by type; the search box filters titles, tags and text.
 
 ![Browse and search the wiki](6-wiki-as-sources/04-browse-and-search-the-wiki.png)
+
+### 7.5 Tasks left, Wiki right
+Both sidebars are open around the slide: tasks on the left, the wiki on the right. Each can be closed on its own.
+
+![Tasks left, Wiki right](6-wiki-as-sources/05-tasks-left-wiki-right.png)
+
+### 7.6 Drag a panel to the other side
+Dragging a panel title over the left or right half shows the drop zone; the other panel swaps over.
+
+![Drag a panel to the other side](6-wiki-as-sources/06-drag-a-panel-to-the-other-side.png)
+
+### 7.7 Panels swapped
+The wiki is now on the left and tasks on the right. The choice is remembered in the browser.
+
+![Panels swapped](6-wiki-as-sources/07-panels-swapped.png)

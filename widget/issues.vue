@@ -13,8 +13,8 @@ type Issue = {
   comments?: { id: string; author: string; text: string; created_at: string }[]
 }
 
-const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ (e: 'update:open', v: boolean): void; (e: 'count', n: number): void }>()
+const props = defineProps<{ open: boolean; side: 'left' | 'right' }>()
+const emit = defineEmits<{ (e: 'update:open', v: boolean): void; (e: 'count', n: number): void; (e: 'layout', width: number): void; (e: 'drag', x: number | null): void; (e: 'move', side: 'left' | 'right'): void }>()
 
 const state = ref('loading')   // loading | ok | no-bd | no-db
 const hint = ref('')
@@ -125,12 +125,25 @@ async function addComment(i: Issue) {
 const when = (s?: string) => (s ? new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
 const short = (id: string) => id.split('-').slice(-1)[0]
 
-// The deck makes room for the sidebar; comment pins are re-placed once the layout settled.
+// The deck makes room for the sidebar (global-top sets the padding); comment pins are re-placed once the layout settled.
 function applyLayout() {
-  document.documentElement.classList.toggle('bdr-side-tasks', props.open && mode.value === 'side')
+  emit('layout', props.open && mode.value === 'side' ? 380 : 0)
   setTimeout(() => window.dispatchEvent(new Event('resize')), 60)
 }
+// Drag the title to the other half of the screen to move the panel there.
+function startDrag(ev: PointerEvent) {
+  if (mode.value !== 'side') return
+  const move = (e: PointerEvent) => emit('drag', e.clientX)
+  const up = (e: PointerEvent) => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+    emit('drag', null)
+    if (Math.abs(e.clientX - ev.clientX) > 40) emit('move', e.clientX < window.innerWidth / 2 ? 'left' : 'right')
+  }
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  ev.preventDefault()
+}
 watch([() => props.open, mode], applyLayout)
+onMounted(applyLayout)
 
 // ---- Linking: tickets named on a slide open in the sidebar. ----
 // Any inline code that is exactly an issue id (full `TakeHome-88m` or just the short part `88m`) and any link
@@ -185,14 +198,14 @@ onMounted(() => {
   // Safety net: a push can be missed (e.g. a read colliding with a write); while the panel is open, refresh every few seconds.
   poll = setInterval(() => { if (props.open) load() }, 4000)
 })
-onBeforeUnmount(() => { document.removeEventListener('click', onTicketClick, true); deco?.disconnect(); document.documentElement.classList.remove('bdr-side-tasks'); window.removeEventListener('keydown', onKey); if (poll) clearInterval(poll) })
+onBeforeUnmount(() => { document.removeEventListener('click', onTicketClick, true); deco?.disconnect(); emit('layout', 0); window.removeEventListener('keydown', onKey); if (poll) clearInterval(poll) })
 watch(() => props.open, (o) => { if (o) load() })
 </script>
 
 <template>
-  <div v-show="open" class="bdi" :class="mode" @keydown.stop @mouseup.stop @mousedown.stop @click.stop>
+  <div v-show="open" class="bdi" :class="[mode, side]" @keydown.stop @mouseup.stop @mousedown.stop @click.stop>
     <div class="bdi-bar">
-      <b>Tasks</b>
+      <b class="bdi-grip" title="Drag to the other side" @pointerdown="startDrag">⠿ Tasks</b>
       <input v-model="q" class="bdi-search" placeholder="Search…" />
       <span class="grow" />
       <button class="bdr-btn primary" :disabled="state !== 'ok'" @click="composing = true; sel = null; detail = null">＋ New</button>
@@ -284,8 +297,12 @@ watch(() => props.open, (o) => { if (o) load() })
 <style>
 .bdi { position: fixed; top: 36px; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; background: #101216; color: #eee; pointer-events: auto; font-size: 13px; line-height: 1.4; }
 .bdi, .bdi * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; letter-spacing: normal; text-transform: none; }
-.bdi.side { left: auto; right: 0; width: 380px; border-left: 1px solid #ffffff1f; z-index: 3; }
-html.bdr-side-tasks #app { padding-right: 380px !important; }
+.bdi.side { width: 380px; z-index: 3; }
+.bdi.side.left { left: 0; right: auto; border-right: 1px solid #ffffff1f; }
+.bdi.side.right { left: auto; right: 0; border-left: 1px solid #ffffff1f; }
+.bdi-bar b, .bdi-bar .bdr-btn { white-space: nowrap; }
+.bdi.side .bdi-bar { gap: 8px; padding: 8px 10px; }
+.bdi-grip { cursor: grab; user-select: none; touch-action: none; }
 .bdi i { font-style: normal; color: #888; margin-left: 4px; }
 .bdi-bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #ffffff1a; background: #14161a; }
 .bdi-seg { display: inline-flex; border: 1px solid #ffffff2a; border-radius: 7px; overflow: hidden; }

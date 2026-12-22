@@ -74,9 +74,27 @@ async function createBoard() {
 }
 
 const tasksOpen = ref(false)
-const wikiOpen = ref(false)   // one side panel at a time, both on the right
-watch(tasksOpen, (o) => { if (o) wikiOpen.value = false })
-watch(wikiOpen, (o) => { if (o) tasksOpen.value = false })
+const wikiOpen = ref(false)
+// Side panels coexist: Tasks on the left, Wiki on the right by default. Drag a panel's title to the other half to move it;
+// two panels never share a side (the other one swaps over). The choice is remembered.
+type Side = 'left' | 'right'
+const sides = ref<{ tasks: Side; wiki: Side }>({ tasks: 'left', wiki: 'right' })
+try { const s = JSON.parse(localStorage.getItem('agentcanvas.sides') || ''); if (s?.tasks && s?.wiki && s.tasks !== s.wiki) sides.value = s } catch {}
+const other = (s: Side): Side => (s === 'left' ? 'right' : 'left')
+function movePanel(which: 'tasks' | 'wiki', to: Side) {
+  const o = which === 'tasks' ? 'wiki' : 'tasks'
+  sides.value = { ...sides.value, [which]: to, [o]: other(to) } as any
+  try { localStorage.setItem('agentcanvas.sides', JSON.stringify(sides.value)) } catch {}
+}
+const widths = ref({ tasks: 0, wiki: 0 })
+const drag = ref<number | null>(null)
+const halfW = () => window.innerWidth / 2   // window globals are not available in templates
+watch([widths, sides], () => {
+  const w = widths.value, s = sides.value
+  const pad = (side: Side) => (s.tasks === side ? w.tasks : 0) + (s.wiki === side ? w.wiki : 0)
+  document.documentElement.style.setProperty('--bdr-pl', pad('left') + 'px')
+  document.documentElement.style.setProperty('--bdr-pr', pad('right') + 'px')
+}, { deep: true, immediate: true })
 const taskCount = ref(0)
 
 const comments = ref<Comment[]>([])
@@ -392,8 +410,9 @@ watch([showResolved, comments], layout)
       <span class="dim">{{ currentSlideNo }} / {{ total }}</span>
     </header>
 
-    <Issues v-model:open="tasksOpen" @count="taskCount = $event" />
-    <Wiki v-model:open="wikiOpen" />
+    <Issues v-model:open="tasksOpen" :side="sides.tasks" @count="taskCount = $event" @layout="widths.tasks = $event" @drag="drag = $event" @move="movePanel('tasks', $event)" />
+    <Wiki v-model:open="wikiOpen" :side="sides.wiki" @layout="widths.wiki = $event" @drag="drag = $event" @move="movePanel('wiki', $event)" />
+    <div v-if="drag !== null" class="bdr-drop-zones"><div :class="{ on: drag < halfW() }">left</div><div :class="{ on: drag >= halfW() }">right</div></div>
 
     <div v-if="creating" class="bdr-modal" @keydown.stop @mouseup.stop>
       <div class="bdr-card bdr-new">
@@ -411,7 +430,7 @@ watch([showResolved, comments], layout)
     <div v-if="switching" class="bdr-switching">Switching to “{{ switching }}”…</div>
 
     <!-- toolbar -->
-    <div v-if="!tasksOpen && !wikiOpen" class="bdr-bar">
+    <div class="bdr-bar" :style="{ right: (sides.tasks === 'right' && tasksOpen ? 392 : sides.wiki === 'right' && wikiOpen ? 452 : 12) + 'px' }">
       <button class="bdr-btn" :class="{ primary: mode }" title="Shift-click anywhere on a slide to comment (select text first to quote it). This button, or Alt+C, makes every click comment instead." @click="mode = !mode; draft = null">
         💬 {{ mode ? 'Every click comments' : 'Shift-click to comment' }}<span v-if="openCount" class="bdr-count">{{ openCount }}</span>
       </button>
@@ -423,7 +442,10 @@ watch([showResolved, comments], layout)
 
 <style>
 /* make room: the slide area is laid out below the header */
-html.bdr-has-head #app { padding-top: 36px; box-sizing: border-box; height: 100vh; }
+html.bdr-has-head #app { padding-top: 36px; padding-left: var(--bdr-pl, 0px); padding-right: var(--bdr-pr, 0px); box-sizing: border-box; height: 100vh; }
+.bdr-drop-zones { position: fixed; inset: 36px 0 0 0; display: flex; z-index: 10; pointer-events: none; }
+.bdr-drop-zones > div { flex: 1; display: flex; align-items: center; justify-content: center; color: #fff9; font-size: 22px; border: 3px dashed transparent; }
+.bdr-drop-zones > div.on { background: #e5483b22; border-color: #e5483b99; }
 .bdr-head { position: fixed; top: 0; left: 0; right: 0; height: 36px; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #14161a; border-bottom: 1px solid #ffffff1f; pointer-events: auto; }
 .bdr-brand { font-weight: 800; font-size: 15px; letter-spacing: .02em; color: #ff7a6a; }
 .bdr-brand::before { content: '▤'; margin-right: 6px; opacity: .9; }
