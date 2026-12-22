@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Canvas: a collaboration canvas for humans and agents</title>
+<meta name="description" content="A high-fidelity slide canvas where you and your coding agent plan, review and decide together, with comments and Beads tickets.">
+<style>
+  :root { --bg:#111316; --fg:#e8e8ea; --dim:#9aa4ad; --accent:#ff7a6a; --line:#ffffff1f; }
+  * { box-sizing: border-box }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 system-ui,-apple-system,sans-serif }
+  a { color:var(--accent) }
+  header, section, footer { max-width:1080px; margin:0 auto; padding:0 22px }
+  nav { display:flex; gap:20px; align-items:center; padding:18px 0; font-size:15px }
+  nav b { color:var(--accent); font-size:18px; margin-right:auto }
+  h1 { font-size:46px; line-height:1.1; margin:40px 0 14px; letter-spacing:-.02em }
+  h2 { font-size:28px; margin:0 0 8px }
+  p.lead { font-size:20px; color:var(--dim); max-width:760px; margin:0 0 26px }
+  .shot { width:100%; border:1px solid var(--line); border-radius:10px; box-shadow:0 20px 60px #000a; display:block }
+  .cta { display:inline-block; padding:10px 18px; border-radius:8px; background:var(--accent); color:#1b0b08; font-weight:700; text-decoration:none; margin-right:10px }
+  .cta.alt { background:none; color:var(--fg); border:1px solid var(--line) }
+  section { margin-top:84px }
+  .row { display:grid; grid-template-columns:1fr 1.25fr; gap:34px; align-items:center }
+  .row.flip { grid-template-columns:1.25fr 1fr }
+  .row p { color:var(--dim); margin:6px 0 0 }
+  .uses { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 0; padding:0; list-style:none }
+  .uses li { border:1px solid var(--line); border-radius:99px; padding:3px 14px; font-size:14px; color:var(--dim) }
+  pre { background:#0b0c0e; border:1px solid var(--line); border-radius:8px; padding:14px 16px; overflow:auto; font-size:14px }
+  code { font-family:ui-monospace,monospace }
+  footer { margin:90px auto 50px; color:var(--dim); font-size:14px; border-top:1px solid var(--line); padding-top:20px }
+  @media (max-width:800px) { .row, .row.flip { grid-template-columns:1fr } h1 { font-size:34px } }
+</style>
+
+<header>
+  <nav><b>▤ Agent Canvas</b><a href="gallery/">Gallery</a><a href="https://github.com/HeinrichHartmann/agentcanvas">GitHub</a></nav>
+  <h1>A canvas for you and your agent to think on, together.</h1>
+  <p class="lead">Agent Canvas is a high-fidelity collaboration canvas for humans and agents. The agent writes the board as slides, you comment on anything, you work the tickets side by side, and the agent hears about every change.</p>
+  <a class="cta" href="#try">Try it</a><a class="cta alt" href="gallery/">See the gallery</a>
+  <ul class="uses"><li>planning</li><li>product management</li><li>design</li><li>review</li><li>status briefings</li><li>decisions</li></ul>
+  <p></p>
+  <img class="shot" src="gallery/4b-tickets-on-slides/02-click-opens-the-ticket-beside-the-slide.png" alt="A slide with a ticket id; the ticket is open in the Tasks sidebar next to it">
+</header>
+
+<section class="row">
+  <div>
+    <h2>The file is the API</h2>
+    <p>The board is a Markdown deck (<a href="https://sli.dev">Slidev</a>) in your project. The agent edits <code>slides.md</code> and the browser updates live. No plugin, no socket, no MCP: any agent that can edit a file can use it. Boards are plentiful: one per topic, all browsable.</p>
+  </div>
+  <img class="shot" src="gallery/1-look-at-the-briefing-deck/03-board-browser.png" alt="Board browser">
+</section>
+
+<section class="row flip">
+  <img class="shot" src="gallery/2-comment-on-the-deck/03-agent-reply.png" alt="A comment thread with an agent reply">
+  <div>
+    <h2>Comment on anything</h2>
+    <p>Shift-click any text or spot on a slide and leave a note. It becomes a pin. The agent is woken by <code>agentcanvas watch --follow</code>, changes the slide, and answers in the thread. Resolve it, or reply to keep going.</p>
+  </div>
+</section>
+
+<section class="row">
+  <div>
+    <h2>Tickets, next to the slides</h2>
+    <p>If the project uses <a href="https://github.com/gastownhall/beads">Beads</a> (<code>bd</code>), the Tasks sidebar shows the same issues the agent works on: a compact Kanban you can edit, comment on, re-prioritise and close. Ticket ids on a slide are links that open the ticket beside it.</p>
+    <p>It is read-write both ways. When you change a ticket or comment on it, the agent is told; when the agent claims or closes one, you see it live.</p>
+  </div>
+  <img class="shot" src="gallery/4-plan-work-with-the-agent/05-agent-adds-and-claims-issues.png" alt="The Tasks sidebar next to a slide">
+</section>
+
+<section id="try">
+  <h2>Try it</h2>
+  <p class="lead">In any project directory (Node 22.12+):</p>
+  <pre><code>npx -y github:HeinrichHartmann/agentcanvas</code></pre>
+  <p style="color:var(--dim)">It starts a loopback-only board in the background, opens the browser, and prints a prompt for your agent. For tasks, run <code>bd init</code> once. Agents read the rest with <code>agentcanvas man</code>.</p>
+</section>
+
+<section>
+  <h2>See it in use</h2>
+  <p class="lead">The <a href="gallery/">gallery</a> walks through the main user journeys, screenshot by screenshot, from smoke tests that run on a blank project: viewing a deck, commenting, planning with tickets, linking slides to tickets, finishing work.</p>
+  <a href="gallery/"><img class="shot" src="gallery/4-plan-work-with-the-agent/06-expanded-board.png" alt="The expanded Kanban board"></a>
+</section>
+
+<footer>MIT licensed. <a href="https://github.com/HeinrichHartmann/agentcanvas">Source and docs on GitHub</a>.</footer>

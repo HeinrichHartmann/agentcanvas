@@ -1,16 +1,30 @@
 # Agent Canvas
 
-A live briefing deck per project. The agent that owns the project curates it as Markdown slides; you read it in the browser, leave post-it comments on any text or spot, and the agent picks the comments up and revises.
+**A high-fidelity collaboration canvas for humans and agents.** The agent writes a board as Markdown slides; you read it in the browser, comment on anything, and work the project's tickets next to it. The agent hears about every comment and every ticket change. Use it for planning, product management, design, review and status briefings.
+
+[![A slide with a ticket open in the Tasks sidebar](docs/gallery/4b-tickets-on-slides/02-click-opens-the-ticket-beside-the-slide.png)](https://heinrichhartmann.github.io/agentcanvas/)
+
+**[Website](https://heinrichhartmann.github.io/agentcanvas/) · [Gallery of user journeys](https://heinrichhartmann.github.io/agentcanvas/gallery/)**
+
+- **Slides as the canvas.** A Slidev deck per board, edited by the agent, live in the browser. Several boards per project.
+- **Comments.** Shift-click any text or spot and leave a post-it. The agent answers in the thread (`agentcanvas comments --open`, `agentcanvas reply`, `agentcanvas watch --follow`).
+- **Tasks (Beads).** A Kanban sidebar next to the deck for the project's [Beads](https://github.com/gastownhall/beads) issues: read-write, with comments, dependencies and priorities. Ticket ids named on a slide link to the sidebar. `watch --follow` tells the agent about ticket changes too.
+- **Manual for agents.** `agentcanvas man` prints further instructions by topic (`man tasks`, `man comments`, ...).
+
+## Quick start
+
+In your project directory (Node 22.12+):
 
 ```
-npx github:HeinrichHartmann/agentcanvas --template briefing
+npx -y github:HeinrichHartmann/agentcanvas
 ```
 
 It starts a local [Slidev](https://sli.dev) server in the background (loopback only), opens the browser, and prints a prompt for the agent on stdout. Run it from your shell or from an agent harness.
 
-- **The file is the API.** Agents edit `.agentcanvas/slides.md`. No MCP, no socket.
-- **Comments.** Select text or click anywhere to comment. Agents use `agentcanvas comments --open`, `agentcanvas reply ID "…" --resolve` and `agentcanvas watch --follow` (run it under your harness's monitor feature, for example Claude Code's Monitor tool, to be woken on each new comment).
-- **Tasks.** If the project has a [Beads](https://github.com/gastownhall/beads) database, the header's **Tasks** tab shows it (list and board, detail drawer) and is read-write: create, edit, comment, close. `agentcanvas watch --follow` tells the agent about every issue change as well as every comment. Needs `bd` on the PATH and `bd init` in the project.
+## Details
+
+- **The file is the API.** Agents edit `.agentcanvas/boards/NAME/slides.md`. No MCP, no socket. Run `agentcanvas watch --follow` under your harness's monitor feature (for example Claude Code's Monitor tool) to be woken on each new comment or ticket change.
+- **Tasks.** Needs `bd` on the PATH and a `bd init` in the project. The header's **☑ Tasks** button opens the sidebar; `agentcanvas man tasks` explains the rest.
 - **Ports.** Any free port by default; `-p 2000-3000` picks the first free one in a range; `-a HOST:PORT` binds an address.
 - **Commands.** `agentcanvas`, `agentcanvas stop`, `agentcanvas status`, `agentcanvas templates`.
 
