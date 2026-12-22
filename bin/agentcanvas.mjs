@@ -181,6 +181,19 @@ function migrate() {
   for (const f of WIDGET) fs.rmSync(path.join(boardDir, f), { force: true });
 }
 
+// Slidev's own drawing, editor, presenter and recording tools are not part of the briefing loop and clash with
+// commenting, so every board's headmatter switches them off. Idempotent; only adds missing keys.
+function ensureHeadmatter(name) {
+  const f = path.join(boardPath(name), "slides.md");
+  let md; try { md = fs.readFileSync(f, "utf8"); } catch { return; }
+  const m = md.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return;
+  const want = [["presenter", "presenter: false"], ["editor", "editor: false"], ["record", "record: false"], ["drawings", "drawings:\n  enabled: false"]];
+  const add = want.filter(([k]) => !new RegExp(`^${k}:`, "m").test(m[1])).map(([, line]) => line);
+  if (!add.length) return;
+  fs.writeFileSync(f, `---\n${m[1]}\n${add.join("\n")}\n---` + md.slice(m[0].length));
+}
+
 function createBoard(name, template) {
   if (!NAME.test(name)) { console.error(`agentcanvas: bad board name "${name}" (letters, digits, . _ -)`); process.exit(2); }
   if (fs.existsSync(boardPath(name))) { console.error(`agentcanvas: board "${name}" already exists`); process.exit(1); }
@@ -200,7 +213,7 @@ function scaffold() {
   if (!fs.existsSync(activePath)) fs.writeFileSync(activePath, activeName() + "\n");
   // Managed files: always overwritten so upgrades reach existing boards (agent instructions included).
   fs.copyFileSync(path.join(templatesDir, "AGENTCANVAS.md"), path.join(boardDir, "AGENTCANVAS.md"));
-  for (const n of listBoards()) installManaged(n);
+  for (const n of listBoards()) { installManaged(n); ensureHeadmatter(n); }
   return notes;
 }
 

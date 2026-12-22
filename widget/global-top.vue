@@ -72,7 +72,7 @@ async function createBoard() {
 }
 
 const comments = ref<Comment[]>([])
-const mode = ref(true)   // comment mode is the default; the toggle turns it off to navigate by click
+const mode = ref(false)   // plain clicks never comment; Shift-click does. The toolbar toggle makes every click comment.
 const showResolved = ref(false)
 const placed = ref<Placed[]>([])
 const draft = ref<null | { anchor: Anchor; left: number; top: number; note: string }>(null)
@@ -249,8 +249,9 @@ function onMouseUp(ev: MouseEvent) {
   const r = root()
   if (!r || !r.contains(t)) return
   const onControl = !!t.closest(INTERACTIVE)   // links and buttons in a slide keep working; selecting their text still comments
-  // Default action: selecting text opens a comment. Clicking an element or a position needs comment mode or Alt-click.
-  const m = mintFromSelection(r) || (!onControl && (mode.value || ev.altKey) ? mintFromClick(r, ev) : null)
+  // Comments are explicit: Shift-click (or the toolbar toggle). A plain click or a plain text selection does nothing.
+  const wantsComment = ev.shiftKey || mode.value
+  const m = wantsComment ? (mintFromSelection(r) || (ev.shiftKey || !onControl ? mintFromClick(r, ev) : null)) : null
   if (!m) return
   draft.value = { ...m, note: '', left: Math.min(m.left, innerWidth - 320), top: Math.min(Math.max(m.top, 8), innerHeight - 200) }
   openId.value = null
@@ -258,9 +259,10 @@ function onMouseUp(ev: MouseEvent) {
 }
 const INTERACTIVE = 'a, button, input, select, textarea, summary, label, [role=button], [contenteditable=true]'
 function swallow(ev: Event) {
-  if (!active.value || !(mode.value || (ev as MouseEvent).altKey)) return
+  const shift = (ev as MouseEvent).shiftKey
+  if (!active.value || !(mode.value || shift)) return
   const t = ev.target as HTMLElement
-  if (t.closest('.bdr-root') || t.closest(INTERACTIVE)) return
+  if (t.closest('.bdr-root') || (!shift && t.closest(INTERACTIVE))) return
   if (root()?.contains(t)) { ev.preventDefault(); ev.stopPropagation() }
 }
 function onKey(ev: KeyboardEvent) {
@@ -397,8 +399,8 @@ watch([showResolved, comments], layout)
 
     <!-- toolbar -->
     <div class="bdr-bar">
-      <button class="bdr-btn" :class="{ primary: mode }" title="Select text to comment on it. This button (or Alt+C) also lets you click any element or position; Alt-click does it once." @click="mode = !mode; draft = null">
-        💬 {{ mode ? 'Commenting: click or select' : 'Comment (off)' }}<span v-if="openCount" class="bdr-count">{{ openCount }}</span>
+      <button class="bdr-btn" :class="{ primary: mode }" title="Shift-click anywhere on a slide to comment (select text first to quote it). This button, or Alt+C, makes every click comment instead." @click="mode = !mode; draft = null">
+        💬 {{ mode ? 'Every click comments' : 'Shift-click to comment' }}<span v-if="openCount" class="bdr-count">{{ openCount }}</span>
       </button>
       <label class="bdr-chk"><input v-model="showResolved" type="checkbox"> resolved</label>
     </div>
