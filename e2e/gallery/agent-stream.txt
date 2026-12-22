@@ -1,0 +1,39 @@
+## ISSUE NEW · ac-e2e-iWthrQ-ln7 · P2 task · open
+Redesign the checkout summary
+Group line items, show delivery date up front.
+(details: bd show ac-e2e-iWthrQ-ln7; answer with: bd comments add ac-e2e-iWthrQ-ln7 "…")
+
+## ISSUE CHANGED · ac-e2e-iWthrQ-ln7 · P2 task · open
+Redesign the checkout summary
+changed: comments 0 → 1
+comment by human: Agent: please split this into two tasks.
+(details: bd show ac-e2e-iWthrQ-ln7; answer with: bd comments add ac-e2e-iWthrQ-ln7 "…")
+
+## ISSUE NEW · ac-e2e-iWthrQ-gd2 · P1 task · in_progress · [checkout] · @agent
+Checkout: line item grouping
+(details: bd show ac-e2e-iWthrQ-gd2; answer with: bd comments add ac-e2e-iWthrQ-gd2 "…")
+
+## ISSUE NEW · ac-e2e-iWthrQ-5r6 · P2 task · open · [checkout]
+Checkout: delivery date banner
+(details: bd show ac-e2e-iWthrQ-5r6; answer with: bd comments add ac-e2e-iWthrQ-5r6 "…")
+
+## ISSUE CHANGED · ac-e2e-iWthrQ-5r6 · P0 task · open · [checkout, urgent]
+Checkout: delivery date banner
+changed: priority P2 → P0; labels checkout, urgent
+(details: bd show ac-e2e-iWthrQ-5r6; answer with: bd comments add ac-e2e-iWthrQ-5r6 "…")
+
+## ISSUE CHANGED · ac-e2e-iWthrQ-5r6 · P0 task · open · [checkout, urgent]
+Checkout: delivery date banner
+changed: dependencies changed
+(details: bd show ac-e2e-iWthrQ-5r6; answer with: bd comments add ac-e2e-iWthrQ-5r6 "…")
+
+## ISSUE CHANGED · ac-e2e-iWthrQ-gd2 · P1 task · in_progress · [checkout] · @agent
+Checkout: line item grouping
+changed: dependencies changed
+(details: bd show ac-e2e-iWthrQ-gd2; answer with: bd comments add ac-e2e-iWthrQ-gd2 "…")
+
+## ISSUE CHANGED · ac-e2e-iWthrQ-5r6 · P0 task · closed · [checkout, urgent]
+Checkout: delivery date banner
+changed: status open → closed
+(details: bd show ac-e2e-iWthrQ-5r6; answer with: bd comments add ac-e2e-iWthrQ-5r6 "…")
+

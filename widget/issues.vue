@@ -113,14 +113,16 @@ function onKey(ev: KeyboardEvent) {
   else if (sel.value) closeDrawer()
   else emit('update:open', false)
 }
-let off: null | (() => void) = null
+let poll: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
   load()
   window.addEventListener('keydown', onKey)
   const hot = (import.meta as any).hot
   hot?.on('agentcanvas:issues', load)
+  // Safety net: a push can be missed (e.g. a read colliding with a write); while the panel is open, refresh every few seconds.
+  poll = setInterval(() => { if (props.open) load() }, 4000)
 })
-onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); off?.() })
+onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); if (poll) clearInterval(poll) })
 watch(() => props.open, (o) => { if (o) load() })
 </script>
 

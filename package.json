@@ -2,7 +2,9 @@
   "name": "agentcanvas",
   "version": "0.1.0",
   "description": "Hot-reloading briefing board for agent-human collaboration",
-  "scripts": {},
+  "scripts": {
+    "test:e2e": "playwright test"
+  },
   "author": "",
   "license": "MIT",
   "type": "module",
@@ -25,5 +27,8 @@
     "templates",
     "docs",
     "widget"
-  ]
+  ],
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
 }

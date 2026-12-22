@@ -84,7 +84,9 @@ export default {
       fs.mkdirSync(dir, { recursive: true })
       server.watcher.add(file)
       const notify = (p: string) => {
-        if (path.resolve(p) === path.resolve(file)) server.ws.send({ type: 'custom', event: 'agentcanvas:comments', data: {} })
+        // Compare real paths: the watcher reports /private/var/... for a project under a symlinked /var (macOS tmp, symlinked checkouts).
+        const real = (x: string) => { try { return fs.realpathSync(x) } catch { return path.resolve(x) } }
+        if (path.basename(p) === 'comments.json' && real(path.dirname(p)) === real(dir)) server.ws.send({ type: 'custom', event: 'agentcanvas:comments', data: {} })
       }
       server.watcher.on('change', notify)
       server.watcher.on('add', notify)
