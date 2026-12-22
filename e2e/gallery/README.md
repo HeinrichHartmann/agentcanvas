@@ -91,3 +91,13 @@ The human raised the priority to P0, added a label, and made it depend on the gr
 The sidebar re-sorts by priority. The agent was told about the priority change too.
 
 ![Sidebar after the edit](5-re-prioritise-and-finish/02-sidebar-after-the-edit.png)
+
+### 5.3 Blocked issue refuses to close
+Beads guards dependencies: the UI shows the reason and offers "Close anyway".
+
+![Blocked issue refuses to close](5-re-prioritise-and-finish/03-blocked-issue-refuses-to-close.png)
+
+### 5.4 Closed issues
+The Closed column of the expanded board shows what is done.
+
+![Closed issues](5-re-prioritise-and-finish/04-closed-issues.png)
