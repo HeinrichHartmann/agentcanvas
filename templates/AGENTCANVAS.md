@@ -77,7 +77,6 @@ which shows as a yellow post-it pin on the slide. Comments are stored in `.agent
 agentcanvas comments --open              # open comments, as Markdown: slide, quoted text, note, thread
 agentcanvas reply ID "what you did" --resolve   # answer a comment (drop --resolve to just reply or ask)
 agentcanvas watch --follow               # prints each new comment or human reply as it arrives
-agentcanvas watch --comments-only        # exits on the next new human comment or reply
 agentcanvas watch --herdr                # sends XML-tagged prompts to the current Herdr Copilot pane
 ```
 
@@ -93,11 +92,8 @@ How to work with them:
    `NEW COMMENT` or `NEW REPLY` is your cue to run steps 1-3. For Copilot CLI inside Herdr, use one
    persistent background `agentcanvas watch --herdr`. Its `<agentcanvas-event>` prompts include a
    short comment or reply preview. Use `agentcanvas comments --open -b BOARD` with the event's board
-   if you need the full thread. Otherwise, if your harness wakes on background
-   process completion, run one background `agentcanvas watch --comments-only` instead.
-   On a successful wake, re-arm it before reading open comments to cover arrivals while you work.
-   Do not use a recurring prompt. If neither wake mechanism is available, check open comments at
-   the start of each turn.
+   if you need the full thread. Do not use a recurring prompt. If neither wake mechanism
+   is available, check open comments at the start of each turn.
 
 ## Tasks (Beads)
 

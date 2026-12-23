@@ -27,7 +27,6 @@ It starts a local [Slidev](https://sli.dev) server in the background (loopback o
 
 - **The file is the API.** Agents edit `.agentcanvas/boards/NAME/slides.md`. No MCP, no socket. Run `agentcanvas watch --follow` under your harness's monitor feature (for example Claude Code's Monitor tool) to be woken on each new comment or ticket change.
 - **Copilot CLI in Herdr.** Run `agentcanvas watch --herdr` from the Copilot pane as one persistent background process. It uses `HC_TERMINAL_ID` to send short `<agentcanvas-event>` previews of new human comments and replies directly to that pane, even while Copilot is working. For more context, run `agentcanvas comments --open -b BOARD` using the event's board. Stop the watcher to disable delivery.
-- **Copilot CLI without Herdr.** `agentcanvas watch --comments-only` exits on the next new human comment or reply for harnesses that wake on process completion.
 - **Tasks.** Needs `bd` on the PATH and a `bd init` in the project. The header's **☑ Tasks** button opens the sidebar; `agentcanvas man tasks` explains the rest.
 - **Ports.** Any free port by default; `-p 2000-3000` picks the first free one in a range; `-a HOST:PORT` binds an address.
 - **Commands.** `agentcanvas`, `agentcanvas stop`, `agentcanvas status`, `agentcanvas templates`.

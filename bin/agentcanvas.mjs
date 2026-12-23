@@ -33,7 +33,6 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--json") opts.json = true;
   else if (a === "--resolve") opts.resolve = true;
   else if (a === "--follow") opts.follow = true;
-  else if (a === "--comments-only" && sub === "watch") opts.commentsOnly = true;
   else if (a === "--herdr" && sub === "watch") { opts.herdr = true; opts.commentsOnly = true; opts.follow = true; }
   else if (a === "-t" || a === "--template") opts.template = val();
   else if (a === "-p" || a === "--port") opts.ports = val();
@@ -63,7 +62,7 @@ boards (a project can have several; one is live at a time, the human can browse 
 for agents (comments the human leaves on the board):
   agentcanvas comments [--open] [--json]      print comments as Markdown (or JSON)
   agentcanvas reply ID "text" [--resolve]     answer a comment, optionally resolve it
-  agentcanvas watch [--follow] [--comments-only]  wait for one event, or keep watching with --follow
+  agentcanvas watch [--follow]                wait for one event, or keep watching with --follow
   agentcanvas watch --herdr                  forward human comment events to the current Herdr Copilot pane
   (comment commands act on the live board; -b NAME picks another)
 
@@ -255,12 +254,9 @@ If Copilot CLI is running inside Herdr, use one persistent background
 \`agentcanvas watch --herdr\` to deliver comment previews directly to this pane.
 For the full thread, use \`agentcanvas comments --open -b BOARD\` with the board
 named in the event.
-Otherwise, if your harness wakes on background process completion, run one
-background \`agentcanvas watch --comments-only\` instead. On a successful wake,
-re-arm it before reading the open comments. Do not schedule recurring prompts.
 Each NEW COMMENT / NEW REPLY means: run \`agentcanvas comments --open\`, change the
 deck, then \`agentcanvas reply ID "what you changed" --resolve\`. With neither wake
-mechanism, check open comments at the start of each turn.`);
+mechanism, check open comments at the start of each turn. Do not schedule recurring prompts.`);
   if (process.env.SSH_CONNECTION) {
     const { port } = new URL(url);
     console.error(`\n(agentcanvas) Remote session: from your own machine run\n  ssh -L ${port}:127.0.0.1:${port} <this-host>\nand open http://127.0.0.1:${port}  (or start with -a <tailscale-ip>:PORT)`);
