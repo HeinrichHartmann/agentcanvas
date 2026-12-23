@@ -224,7 +224,7 @@ function scaffold() {
 }
 
 function openBrowser(url) {
-  if (!opts.open || process.env.SSH_CONNECTION) return;   // over SSH a local open would hit the wrong screen
+  if (!opts.open || process.env.AGENTCANVAS_NO_OPEN || process.env.SSH_CONNECTION) return;   // over SSH a local open would hit the wrong screen
   spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
 }
 
@@ -266,8 +266,15 @@ mechanism, check open comments at the start of each turn. Do not schedule recurr
 // ---- commands ------------------------------------------------------------
 async function status() {
   const info = readInfo();
-  if (info && alive(info.pid) && await probe(info.url)) return info;
-  if (info) fs.rmSync(infoPath, { force: true });   // stale
+  if (!info) return null;
+  // A busy server (compiling its first page) can miss a single probe. Retry before calling it dead, and never
+  // forget a live process without stopping it: that would leave an orphan server behind.
+  for (let i = 0; i < 6 && alive(info.pid); i++) {
+    if (await probe(info.url)) return info;
+    await sleep(500);
+  }
+  if (alive(info.pid)) { try { process.kill(-info.pid, "SIGTERM"); } catch { try { process.kill(info.pid, "SIGTERM"); } catch {} } }
+  fs.rmSync(infoPath, { force: true });   // stale
   return null;
 }
 

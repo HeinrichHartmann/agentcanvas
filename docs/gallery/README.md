@@ -150,3 +150,40 @@ Dragging a panel title over the left or right half shows the drop zone; the othe
 The wiki is now on the left and tasks on the right. The choice is remembered in the browser.
 
 ![Panels swapped](6-wiki-as-sources/07-panels-swapped.png)
+
+## 8. 7 Component library
+
+### 8.1 Timeline
+<Timeline :items=[...] />: done, now and next steps in order. A horizontal variant fits a quarter plan.
+
+![Timeline](7-component-library/01-timeline.png)
+
+### 8.2 Roadmap
+<Roadmap :lanes=[...] :marks=[...] />: Gantt-style lanes with status colours and milestone lines.
+
+![Roadmap](7-component-library/02-roadmap.png)
+
+### 8.3 Decision board
+<DecisionBoard :options=[...] />: a decision with pros, cons and a recommended pick.
+
+![Decision board](7-component-library/03-decision-board.png)
+
+### 8.4 Status table
+<StatusTable :columns :rows />: status pills, progress bars and numeric columns in one table.
+
+![Status table](7-component-library/04-status-table.png)
+
+### 8.5 Stat tiles
+<StatTile value label delta />: the few numbers that matter, with their change.
+
+![Stat tiles](7-component-library/05-stat-tiles.png)
+
+### 8.6 Callouts and chips
+<Callout type="info|tip|warn|bad"> and <Chip>: asides, risks and small status pills.
+
+![Callouts and chips](7-component-library/06-callouts-and-chips.png)
+
+### 8.7 Markdown, code and Mermaid
+Plain Markdown tables, highlighted code and a Mermaid diagram sit at a compact default size, with a standard dark diagram style.
+
+![Markdown, code and Mermaid](7-component-library/07-markdown-code-and-mermaid.png)

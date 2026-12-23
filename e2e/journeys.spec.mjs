@@ -17,13 +17,12 @@ const steps = []   // { journey, title, note, file }
 let journey = ''
 let n = 0
 
-const ac = (...a) => execFileSync(process.execPath, [BIN, ...a, '-d', project], { encoding: 'utf8' })
+const ac = (...a) => execFileSync(process.execPath, [BIN, ...a, '-d', project], { encoding: 'utf8', env: { ...process.env, AGENTCANVAS_NO_OPEN: '1' } })
 const bd = (...a) => execFileSync('bd', a, { cwd: project, encoding: 'utf8', env: { ...process.env, BEADS_ACTOR: 'agent' } })
 async function shot(title, note) {
   const file = `${slug(journey)}/${String(++n).padStart(2, '0')}-${slug(title)}.png`
   fs.mkdirSync(path.join(GALLERY, slug(journey)), { recursive: true })
-  await page.waitForTimeout(400)
-  await page.screenshot({ path: path.join(GALLERY, file) })
+  await page.screenshot({ path: path.join(GALLERY, file), animations: 'disabled' })   // settles transitions and fonts, no sleep
   steps.push({ journey, title, note, file })
 }
 const J = (name) => { journey = name; n = 0 }
@@ -55,7 +54,7 @@ test.afterAll(async () => {
   })
   fs.writeFileSync(path.join(GALLERY, 'README.md'), md)
   fs.writeFileSync(path.join(GALLERY, 'index.html'), html)
-  fs.rmSync(project, { recursive: true, force: true })
+  if (process.env.E2E_KEEP) console.log('kept project: ' + project); else fs.rmSync(project, { recursive: true, force: true })
 })
 
 test('1. Look at the briefing deck', async () => {
@@ -76,7 +75,7 @@ test('2. Comment on the deck and get an answer', async () => {
   await page.goto(url)
   await expect(page.locator('.bdr-head')).toBeVisible()
   await page.goto(url + '/1')
-  await page.waitForTimeout(1200)   // let the slide transition finish
+  await expect(page.locator('#slide-content .slidev-page-active h1, #slide-content .slidev-page-active h2').first()).toBeVisible()
   await page.locator('#slide-content .slidev-page-active h1, #slide-content .slidev-page-active h2').first().click({ modifiers: ['Shift'], force: true })
   await page.locator('.bdr-card textarea').fill('Please make this title more specific.')
   await shot('Shift-click to comment', 'Shift-click on any element opens a comment composer anchored to it.')
@@ -87,9 +86,9 @@ test('2. Comment on the deck and get an answer', async () => {
   expect(open).toContain('more specific')
   const id = open.match(/c_[0-9a-f]+/)[0]
   ac('reply', id, 'Done: renamed the title.', '--resolve')
-  await page.waitForTimeout(1500)
+  await expect(page.locator('.bdr-bar label.bdr-chk input')).toBeVisible()
   await page.locator('.bdr-bar label.bdr-chk input').check()
-  await page.waitForTimeout(600)
+  await expect(page.locator('.bdr-pin').first()).toBeVisible()
   if (!(await page.locator('.bdr-card.thread').count())) await page.locator('.bdr-pin').first().click()
   await expect(page.locator('.bdr-msg.agent')).toContainText('renamed')
   await shot('Agent reply', 'The agent answered through the CLI; the reply shows in the thread and the comment is resolved.')
@@ -113,7 +112,9 @@ test('4. Plan work together with the agent', async () => {
   // The agent side: `watch --follow` is what wakes a real agent.
   watcher = spawn(process.execPath, [BIN, 'watch', '--follow', '-d', project], { env: { ...process.env, AGENTCANVAS_AUTHOR: 'agent' } })
   watcher.stdout.on('data', (d) => { watchOut += d })
-  await new Promise((r) => setTimeout(r, 1500))
+  let watchErr = ''
+  watcher.stderr.on('data', (d) => { watchErr += d })
+  await waitFor(() => /watching for comments/.test(watchErr))   // the watcher has taken its baseline
 
   await page.getByRole('button', { name: '＋ New', exact: true }).click()
   await page.locator('.bdi:not(.wiki) .bdi-drawer input').first().fill('Redesign the checkout summary')
@@ -154,11 +155,11 @@ test('4b. A ticket named on a slide opens in the sidebar', async () => {
   const short = issue.id.split('-').pop()
   const slides = path.join(project, '.agentcanvas', 'boards', 'main', 'slides.md')
   fs.appendFileSync(slides, `\n---\n\n# Open work\n\n| To-do | Ticket |\n|---|---|\n| Checkout summary | \`${short}\` |\n\nSame ticket as a link: [open it](bd:${issue.id})\n`)
-  await page.waitForTimeout(1500)
-  await page.goto(url + '/7')
-  await page.waitForTimeout(1500)
+  await expect(async () => {   // the dev server picks up the new slide; reload until it shows
+    await page.goto(url + '/7')
+    await expect(page.locator('#slide-content .slidev-page-active code.bdr-ticket').first()).toBeVisible({ timeout: 3000 })
+  }).toPass()
   await page.locator('.bdi:not(.wiki) .bdi-bar button', { hasText: '✕' }).click().catch(() => {})
-  await expect(page.locator('#slide-content .slidev-page-active code.bdr-ticket').first()).toBeVisible()
   await shot('Ticket ids on a slide are links', 'Inline-code ticket ids (and [text](bd:ID) links) on a slide are underlined: they are known issues. The Tasks sidebar is closed.')
   await page.locator('#slide-content .slidev-page-active code.bdr-ticket').first().click()
   await expect(page.locator('.bdi:not(.wiki) .bdi-drawer .bdi-title')).toHaveValue('Redesign the checkout summary')
@@ -185,7 +186,7 @@ test('5. Re-prioritise, link and finish', async () => {
 
   await page.locator('.bdi:not(.wiki) .bdi-card', { hasText: 'delivery date banner' }).click()
   await expect(drawer.locator('.bdi-title')).toHaveValue(/delivery date banner/)
-  await page.waitForTimeout(800)
+  await expect(drawer.locator('.bdi-dep')).toHaveCount(1)   // the dependency has loaded, so the close is refused
   await drawer.getByRole('button', { name: 'Close issue' }).click()
   await expect(page.locator('.bdi:not(.wiki) .bdi-err')).toContainText(/blocked/i)
   await shot('Blocked issue refuses to close', 'Beads guards dependencies: the UI shows the reason and offers "Close anyway".')
@@ -206,10 +207,10 @@ test('6. Wiki pages as sources on a slide', async () => {
   fs.writeFileSync(path.join(wiki, 'sources', 'delivery-promise.md'), `---\ntype: source\ntitle: Delivery promise\ntags: [logistics]\nupdated: 2026-11-20\n---\n\n# Delivery promise\n\nThe promised date is the carrier estimate plus one day of slack. Used by [[checkout-summary]].\n`)
   const slides = path.join(project, '.agentcanvas', 'boards', 'main', 'slides.md')
   fs.appendFileSync(slides, `\n---\n\n# Why group line items\n\nCustomers read the summary as a receipt. Background: [Checkout summary](wiki:checkout-summary), and the date logic in \`[[delivery-promise]]\`\n`)
-  await page.waitForTimeout(1500)
-  await page.goto(url + '/8')
-  await page.waitForTimeout(1500)
-  await expect(page.locator('#slide-content .slidev-page-active a.bdr-wiki').first()).toBeVisible()
+  await expect(async () => {
+    await page.goto(url + '/8')
+    await expect(page.locator('#slide-content .slidev-page-active a.bdr-wiki').first()).toBeVisible({ timeout: 3000 })
+  }).toPass()
   await shot('Wiki links on a slide', 'Links of the form [text](wiki:page) (and inline-code [[page]]) are underlined: they are pages in the project wiki folder.')
   await page.locator('#slide-content .slidev-page-active a.bdr-wiki').first().click()
   await expect(page.locator('.bdi.wiki .bdw-h')).toHaveText('Checkout summary')
@@ -237,4 +238,23 @@ test('6. Wiki pages as sources on a slide', async () => {
   await expect(page.locator('.bdi.wiki.left')).toBeVisible()
   await expect(page.locator('.bdi:not(.wiki).right')).toBeVisible()
   await shot('Panels swapped', 'The wiki is now on the left and tasks on the right. The choice is remembered in the browser.')
+})
+
+test('7. Component library', async () => {
+  J('7 Component library')
+  ac('new', 'components', '-t', 'component-demo', '--use')
+  url = ac('status').match(/http:\/\/\S+/)[0]
+  await expect.poll(() => fetch(url).then((r) => r.ok).catch(() => false)).toBe(true)   // `use` restarts the server
+  const slide = async (n, h1, title, note) => {
+    await page.goto(`${url}/${n}`)
+    await expect(page.locator('#slide-content .slidev-page-active h1').first()).toHaveText(h1)
+    await shot(title, note)
+  }
+  await slide(2, 'Timeline', 'Timeline', '<Timeline :items=[...] />: done, now and next steps in order. A horizontal variant fits a quarter plan.')
+  await slide(4, 'Roadmap', 'Roadmap', '<Roadmap :lanes=[...] :marks=[...] />: Gantt-style lanes with status colours and milestone lines.')
+  await slide(5, 'Decision board', 'Decision board', '<DecisionBoard :options=[...] />: a decision with pros, cons and a recommended pick.')
+  await slide(6, 'Status table', 'Status table', '<StatusTable :columns :rows />: status pills, progress bars and numeric columns in one table.')
+  await slide(7, 'Stat tiles', 'Stat tiles', '<StatTile value label delta />: the few numbers that matter, with their change.')
+  await slide(8, 'Callouts and chips', 'Callouts and chips', '<Callout type="info|tip|warn|bad"> and <Chip>: asides, risks and small status pills.')
+  await slide(10, 'Plain Slidev still works', 'Markdown, code and Mermaid', 'Plain Markdown tables, highlighted code and a Mermaid diagram sit at a compact default size, with a standard dark diagram style.')
 })
