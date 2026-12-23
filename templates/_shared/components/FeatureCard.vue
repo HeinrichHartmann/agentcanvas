@@ -34,11 +34,11 @@ const rows = computed(() => [
 <style scoped>
 .fc { display: flex; flex-direction: column; gap: 22px; }
 .head { display: flex; align-items: center; gap: 16px; }
-.num { flex: none; width: 52px; height: 52px; border-radius: 12px 26px 26px 26px; background: #e5483b; color: #fff; font-size: 28px; font-weight: 800; display: flex; align-items: center; justify-content: center; transform: rotate(-4deg); }
+.num { flex: none; width: 52px; height: 52px; border-radius: 12px 26px 26px 26px; background: #ffd84d; color: #222; font-size: 28px; font-weight: 800; display: flex; align-items: center; justify-content: center; transform: rotate(-4deg); }
 h1 { margin: 0; flex: 1; }
 .badge { padding: 4px 12px; border-radius: 999px; font-size: 14px; border: 1px solid #ffffff40; color: #ccc; white-space: nowrap; }
 .badge.quick-win { background: #1f6f43; border-color: #1f6f43; color: #fff; }
-.badge.big-bet { background: #6a2a22; border-color: #e5483b; color: #ff9a8a; }
+.badge.big-bet { background: #6a4e12; border-color: #b48a22; color: #ffd84d; }
 .badge.out-of-scope { background: none; border-color: #ff7a6a; color: #ff7a6a; }
 .body { display: flex; gap: 40px; align-items: flex-start; }
 .text { flex: 1; font-size: 0.95em; }

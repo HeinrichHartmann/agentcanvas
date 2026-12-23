@@ -9,7 +9,8 @@ import crypto from "node:crypto";
 import http from "node:http";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import * as beads from "../widget/beads.mjs";
 import * as wiki from "../widget/wiki.mjs";
 
@@ -19,7 +20,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
 const sub = ["stop", "status", "templates", "comments", "reply", "watch", "boards", "new", "use", "man"].includes(argv[0]) ? argv.shift() : "start";
 const opts = { template: null, ports: process.env.AGENTCANVAS_PORTS ?? null, addr: null, open: true, foreground: false, dir: process.cwd(),
-  onlyOpen: false, json: false, resolve: false, follow: false, board: null, title: null, brief: null, use: false, positional: [] };
+  onlyOpen: false, json: false, resolve: false, follow: false, commentsOnly: false, herdr: false, board: null, title: null, brief: null, use: false, positional: [] };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   const val = () => argv[++i] ?? usage(`missing value for ${a}`);
@@ -32,6 +33,8 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--json") opts.json = true;
   else if (a === "--resolve") opts.resolve = true;
   else if (a === "--follow") opts.follow = true;
+  else if (a === "--comments-only" && sub === "watch") opts.commentsOnly = true;
+  else if (a === "--herdr" && sub === "watch") { opts.herdr = true; opts.commentsOnly = true; opts.follow = true; }
   else if (a === "-t" || a === "--template") opts.template = val();
   else if (a === "-p" || a === "--port") opts.ports = val();
   else if (a === "-a" || a === "--addr") opts.addr = val();
@@ -60,7 +63,8 @@ boards (a project can have several; one is live at a time, the human can browse 
 for agents (comments the human leaves on the board):
   agentcanvas comments [--open] [--json]      print comments as Markdown (or JSON)
   agentcanvas reply ID "text" [--resolve]     answer a comment, optionally resolve it
-  agentcanvas watch [--follow]                print each new human comment/reply (and each Beads issue change) as it arrives
+  agentcanvas watch [--follow] [--comments-only]  wait for one event, or keep watching with --follow
+  agentcanvas watch --herdr                  forward human comment events to the current Herdr Copilot pane
   (comment commands act on the live board; -b NAME picks another)
 
 options:
@@ -137,7 +141,7 @@ function findSlidev() {
 // ones (e.g. before comments existed) is outdated: its vite.config.ts is read only at startup.
 const widgetHash = () => {
   const h = crypto.createHash("sha1");
-  for (const f of ["vite.config.ts", "global-top.vue", "issues.vue", "wiki.vue", "beads.mjs", "wiki.mjs"]) h.update(fs.readFileSync(path.join(root, "widget", f)));
+  for (const f of ["vite.config.ts", "global-top.vue", "issues.vue", "wiki.vue", "beads.mjs", "wiki.mjs", "style.css", "setup/mermaid.ts"]) h.update(fs.readFileSync(path.join(root, "widget", f)));
   const shared = path.join(templatesDir, "_shared", "components");   // a new shared component needs a restart to be found
   try { for (const f of fs.readdirSync(shared).sort()) h.update(f + fs.readFileSync(path.join(shared, f))); } catch {}
   return h.digest("hex").slice(0, 12);
@@ -163,9 +167,9 @@ function copyDir(src, dst) {
   }
 }
 
-const WIDGET = ["vite.config.ts", "global-top.vue", "issues.vue", "wiki.vue", "beads.mjs", "wiki.mjs"];
+const WIDGET = ["vite.config.ts", "global-top.vue", "issues.vue", "wiki.vue", "beads.mjs", "wiki.mjs", "style.css", "setup/mermaid.ts"];
 const installManaged = (name) => {
-  for (const f of WIDGET) fs.copyFileSync(path.join(root, "widget", f), path.join(boardPath(name), f));
+  for (const f of WIDGET) { fs.mkdirSync(path.dirname(path.join(boardPath(name), f)), { recursive: true }); fs.copyFileSync(path.join(root, "widget", f), path.join(boardPath(name), f)); }
   // Shared components (Chip, FeatureCard, ...) are managed like the widget: refreshed on every run so fixes reach old boards.
   const shared = path.join(templatesDir, "_shared", "components");
   fs.mkdirSync(path.join(boardPath(name), "components"), { recursive: true });
@@ -235,6 +239,9 @@ current deck, then update it deliberately.${fs.existsSync(path.join(boardPath(ac
 For a bigger new piece of work, build a fresh board:
 \`agentcanvas new NAME\`, edit its slides.md, then \`agentcanvas use NAME\` when it is ready; the old board stays browsable.
 
+Components: besides Markdown the deck can use ready-made components (Timeline, Roadmap, DecisionBoard,
+StatusTable, StatTile, Callout, ...). Prefer them where they fit; \`agentcanvas man components\` has props and a demo deck.
+
 Tasks: if the project uses Beads (\`bd\`), the board has a Tasks sidebar the human edits too, and
 tickets named on slides link to it. If the project has a ./wiki folder, the Wiki button renders it and
 slides cite pages with [text](wiki:page). For anything beyond this prompt (tasks, wiki, linking, comments,
@@ -244,9 +251,16 @@ Comments: the human annotates the board in the browser. Nothing notifies you unl
 arrange it. If your harness can run a background process that wakes you on each output
 line (Claude Code: the Monitor tool), start this now, long-lived, and do not start it twice:
   agentcanvas watch --follow
-Each NEW COMMENT / NEW REPLY it prints means: run \`agentcanvas comments --open\`, change the
-deck, then \`agentcanvas reply ID "what you changed" --resolve\`. Without such a feature, run
-\`agentcanvas comments --open\` at the start of every turn.`);
+If Copilot CLI is running inside Herdr, use one persistent background
+\`agentcanvas watch --herdr\` to deliver comment previews directly to this pane.
+For the full thread, use \`agentcanvas comments --open -b BOARD\` with the board
+named in the event.
+Otherwise, if your harness wakes on background process completion, run one
+background \`agentcanvas watch --comments-only\` instead. On a successful wake,
+re-arm it before reading the open comments. Do not schedule recurring prompts.
+Each NEW COMMENT / NEW REPLY means: run \`agentcanvas comments --open\`, change the
+deck, then \`agentcanvas reply ID "what you changed" --resolve\`. With neither wake
+mechanism, check open comments at the start of each turn.`);
   if (process.env.SSH_CONNECTION) {
     const { port } = new URL(url);
     console.error(`\n(agentcanvas) Remote session: from your own machine run\n  ssh -L ${port}:127.0.0.1:${port} <this-host>\nand open http://127.0.0.1:${port}  (or start with -a <tailscale-ip>:PORT)`);
@@ -275,7 +289,14 @@ if (sub === "man") {
     process.exit(0);
   }
   if (want === "all") console.log(text);
-  else if (topics.has(want)) console.log(topics.get(want).trimEnd());
+  else if (topics.has(want)) {
+    console.log(topics.get(want).trimEnd());
+    if (want === "components") console.log(`
+Where things are (this installation):
+  demo deck   ${path.join(templatesDir, "component-demo", "slides.md")}   (one slide per component: copy the markup from it)
+  components  ${path.join(templatesDir, "_shared", "components")}   (the Vue sources, with prop docs in the header comment of each)
+  as a board  agentcanvas new demo -t component-demo   (then \`agentcanvas use demo\` to look at it live)`);
+  }
   else { console.error(`agentcanvas: no manual topic "${want}". Run: agentcanvas man`); process.exit(1); }
   process.exit(0);
 }
@@ -350,6 +371,35 @@ if (sub === "reply") {
 }
 
 if (sub === "watch") {
+  const pane = process.env.HC_TERMINAL_ID;
+  const run = promisify(execFile);
+  const herdr = (args, timeout) => run("herdr-core", args, { timeout });
+  const isCopilot = async () => {
+    const { stdout } = await herdr(["get", pane, "--json"], 5000);
+    return JSON.parse(stdout).status?.app === "copilot";
+  };
+  if (opts.herdr) {
+    if (!pane || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(pane)) usage("--herdr needs a valid HC_TERMINAL_ID");
+    try {
+      if (!await isCopilot()) usage(`Herdr pane ${pane} is not running Copilot`);
+    } catch (error) { usage(`cannot inspect Herdr pane ${pane}: ${error.code ?? error.message}`); }
+  }
+  let delivery = Promise.resolve();
+  const forward = (kind, board, comment, text) => {
+    const { id, slide } = comment;
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) return;
+    const chars = Array.from(String(text ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim());
+    const preview = (chars.length > 240 ? chars.slice(0, 239).join("") + "…" : chars.join(""))
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const where = Number.isSafeInteger(slide) && slide > 0 ? ` slide="${slide}"` : "";
+    const label = kind === "comment" ? "New comment" : "New reply";
+    const prompt = `<agentcanvas-event type="${kind}" board="${board}" comment-id="${id}"${where}>${label}: ${preview}</agentcanvas-event>`;
+    delivery = delivery.then(async () => {
+      if (!await isCopilot()) throw new Error("pane is no longer running Copilot");
+      const { stdout } = await herdr(["send", "--json", pane, prompt], 90000);
+      if (JSON.parse(stdout).started !== true) throw new Error("Herdr did not confirm delivery");
+    }).catch((error) => console.error(`(agentcanvas) Herdr delivery to ${pane} failed for ${board}/${id}: ${error.code ?? error.message}`));
+  };
   // Print each NEW human comment or reply on the live board (follows `agentcanvas use`). With --follow, keep going.
   const seenBy = new Map();
   let started = false;
@@ -369,18 +419,44 @@ if (sub === "watch") {
       const key = keyOf(c), prev = seen.get(c.id);
       if (prev === key) continue;
       seen.set(c.id, key);
-      const humanTurn = c.author === "human" && (c.replies ?? []).at(-1)?.author !== "agent";
-      if (prev === undefined) console.log(renderComment(c, `NEW COMMENT · board ${board}`));
-      else if (c.status === "open" && humanTurn) console.log(renderComment(c, `NEW REPLY · board ${board}`));
-      else continue;
-      if (!opts.follow) process.exit(0);
+      const lastReply = (c.replies ?? []).at(-1);
+      let humanTurn = c.author === "human" && lastReply?.author !== "agent";
+      if (opts.commentsOnly) {
+        const humanReplies = Number.parseInt(key, 10);
+        humanTurn = prev === undefined
+          ? (lastReply?.author ?? c.author) === "human"
+          : lastReply?.author === "human" && humanReplies > Number.parseInt(prev, 10);
+        if (c.status !== "open" || !humanTurn) continue;
+      }
+      if (prev !== undefined && (c.status !== "open" || !humanTurn)) continue;
+      if (opts.herdr) {
+        const reply = lastReply?.author === "human";
+        forward(reply ? "reply" : "comment", board, c, reply ? lastReply.text : c.note);
+      }
+      else console.log(renderComment(c, `${prev === undefined ? "NEW COMMENT" : "NEW REPLY"} · board ${board}`));
+      if (!opts.follow) return true;
     }
   };
+  if (opts.commentsOnly) {
+    const active = path.relative(boardDir, activePath);
+    const watcher = fs.watch(boardDir, { recursive: true }, (_event, file) => {
+      if (file && (file === active ? opts.board : file !== path.relative(boardDir, commentsPath()))) return;
+      if (check()) watcher.close();
+    });
+    check();
+    console.error(`(agentcanvas) watching for human comments and replies${opts.herdr ? ` for Herdr pane ${pane}` : ""}…`);
+    await new Promise((resolve, reject) => {
+      watcher.once("close", resolve);
+      watcher.once("error", reject);
+    });
+    await new Promise((resolve) => process.stdout.write("", resolve));
+    process.exit(0);
+  }
   check();
   let last = "";
   setInterval(() => {
     let sig = ""; try { const st = fs.statSync(commentsPath()); sig = st.mtimeMs + ":" + st.size; } catch {}
-    if (sig !== last) { last = sig; check(); }
+    if (sig !== last) { last = sig; if (check()) process.exit(0); }
   }, 600);
   // Issues (Beads): the human edits them in the board UI, in beads-ui or with `bd`. Detect a change cheaply, then diff.
   const me = process.env.AGENTCANVAS_AUTHOR || "agent";

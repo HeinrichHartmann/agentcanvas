@@ -11,7 +11,7 @@ defineProps<{ kind?: 'good' | 'warn' | 'bad' }>()
   display: inline-block;
   padding: 0.05em 0.7em;
   border-radius: 999px;
-  font-size: 0.75em;
+  font-size: 0.65em;
   font-weight: 600;
   background: #ffffff1f;
   vertical-align: middle;

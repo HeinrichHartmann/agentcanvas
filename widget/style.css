@@ -1,0 +1,12 @@
+/* Agent Canvas base typography (managed file: overwritten on every run).
+   Slidev's defaults are large for dense boards. This shrinks plain Markdown (paragraphs, lists,
+   tables) that sits directly in a slide. Components keep their own sizes: their root elements
+   have a class, plain Markdown elements do not. */
+.slidev-layout > :is(p, ul, ol, table, blockquote):not([class]),
+.slidev-layout :is(.col-left, .col-right) > :is(p, ul, ol, table, blockquote):not([class]) { font-size: 0.8em; }
+.slidev-layout > table:not([class]) :is(th, td), .slidev-layout :is(.col-left, .col-right) > table:not([class]) :is(th, td) { padding: 0.35em 0.8em; }
+.slidev-layout .slidev-code-wrapper { font-size: 0.8em; }
+.slidev-layout .mermaid { margin-top: 1.2em; }
+.slidev-layout .mermaid svg .node :is(rect, polygon, circle, ellipse, path) { filter: none !important; rx: 6px; }
+.slidev-layout .mermaid svg .edgeLabel, .slidev-layout .mermaid svg .edgeLabel :is(p, span, rect) { background-color: transparent !important; fill: transparent; }
+.slidev-layout table:not([class]) th { color: #8a8f98; font-size: 0.85em; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }

@@ -30,18 +30,31 @@ catch up in five minutes. **You own it.** Keep it current and curated.
 - A slide can start with its own frontmatter: `layout: two-cols`, `layout: center`, `layout: cover`.
 - Mermaid: a fenced block with language `mermaid`.
 - Tables, code fences, images and HTML work. Speaker notes: an HTML comment at the end of a slide.
-- Components in `.agentcanvas/components/` are available by name: `<Chip kind="good">on track</Chip>` (`good`, `warn`, `bad`, or omit for neutral).
+- Components in `.agentcanvas/components/` are available by name (see Components below): `<Chip kind="good">on track</Chip>`, `<Timeline>`, `<Roadmap>`, `<DecisionBoard>`, `<StatusTable>`, ...
 
 ## Components
 
-Besides Markdown you can use Vue components in a deck (they ship with every board in `components/`):
+Besides Markdown, decks can use ready-made Vue components. They ship with every board in `components/`, are used by name
+in the slide, and are managed: Agent Canvas refreshes them on every run, so do not edit them (add your own under other
+names). **Prefer them over hand-built HTML or tables when they fit**: a roadmap as `<Roadmap>` beats a table of dates.
+Props are passed as JSON in single-quoted attributes. A live example of every component is the bundled demo deck:
+run `agentcanvas man components` for its path, or `agentcanvas new demo -t component-demo` to open it as a board.
 
-- `<Chip kind="good|warn|bad">text</Chip>`: a small status pill.
-- `<FeatureCard n title :c :v :f>` with Markdown bullets inside: a scorecard slide (scores 1 to 5).
-- `<IdeaGrid :items='["a", "b"]' />`: a numbered grid of short items.
-- `<Scatter :items="[{ n, label, c, v, f }]" />`: complexity-versus-value chart.
+| Component | Use it for |
+|---|---|
+| `<Timeline :items='[{when,title,text,status}]' horizontal />` | history or plan in order; `status`: `done` `now` `next` |
+| `<Roadmap :total="12" unit="weeks" :lanes='[{name,start,length,status,note,group}]' :marks='[{at,label}]' />` | Gantt-style plan; `status`: `done` `now` `next` `risk` |
+| `<DecisionBoard question status :options='[{name,summary,pros,cons,pick}]' />` | a decision with options; `pick: true` marks the recommendation |
+| `<StatusTable :columns='[{key,label,kind}]' :rows='[...]' />` | tables with typed cells; `kind`: `text` `status` (`"good: on track"`) `bar` (0-100) `num` |
+| `<StatTile value label delta good note />` | a key number; put 2-4 in `<div class="grid grid-cols-3 gap-4">` |
+| `<Callout type="info\|tip\|warn\|bad" title>text</Callout>` | an aside, warning or blocker |
+| `<Chip kind="good\|warn\|bad">text</Chip>` | a small status pill |
+| `<FeatureCard n title :c :v :f>` + bullets | a scorecard slide (scores 1 to 5) |
+| `<IdeaGrid :items='["a","b"]' />` | numbered grid of short items |
+| `<Scatter :items="[{ n, label, c, v, f }]" />` | complexity-versus-value chart |
 
-These four are managed: Agent Canvas refreshes them on every run, so do not edit them. Add your own components under other names in the board's `components/` folder.
+Plain Markdown (paragraphs, lists, tables, code) is set small by default, and Mermaid diagrams use a plain dark theme.
+One idea per slide; keep components to what fits without scrolling.
 
 ## Boards
 
@@ -64,6 +77,8 @@ which shows as a yellow post-it pin on the slide. Comments are stored in `.agent
 agentcanvas comments --open              # open comments, as Markdown: slide, quoted text, note, thread
 agentcanvas reply ID "what you did" --resolve   # answer a comment (drop --resolve to just reply or ask)
 agentcanvas watch --follow               # prints each new comment or human reply as it arrives
+agentcanvas watch --comments-only        # exits on the next new human comment or reply
+agentcanvas watch --herdr                # sends XML-tagged prompts to the current Herdr Copilot pane
 ```
 
 How to work with them:
@@ -75,8 +90,14 @@ How to work with them:
 5. **Get notified.** Nothing wakes you when a comment arrives unless your harness does it. If it can run a
    background process that wakes you on each output line (Claude Code: the `Monitor` tool, long timeout,
    re-arm on expiry), run `agentcanvas watch --follow` that way as soon as the board is up, once only. Each
-   `NEW COMMENT` or `NEW REPLY` is your cue to run steps 1-3. If your harness has no such feature, run
-   `agentcanvas comments --open` at the start of every turn instead.
+   `NEW COMMENT` or `NEW REPLY` is your cue to run steps 1-3. For Copilot CLI inside Herdr, use one
+   persistent background `agentcanvas watch --herdr`. Its `<agentcanvas-event>` prompts include a
+   short comment or reply preview. Use `agentcanvas comments --open -b BOARD` with the event's board
+   if you need the full thread. Otherwise, if your harness wakes on background
+   process completion, run one background `agentcanvas watch --comments-only` instead.
+   On a successful wake, re-arm it before reading open comments to cover arrivals while you work.
+   Do not use a recurring prompt. If neither wake mechanism is available, check open comments at
+   the start of each turn.
 
 ## Tasks (Beads)
 
